@@ -1,4 +1,5 @@
 import type { AustralianState } from "@/lib/holidays";
+import type { LaundryRecord } from "@/lib/laundry";
 
 export type YearId = "2025-26" | "2026-27" | "2027-28";
 
@@ -107,6 +108,8 @@ export interface Expense {
   tripPurpose?: TripPurpose;
   /** How many times this same trip was made. Missing means once. */
   tripTimes?: number;
+  /** How the laundry dollars were counted. Missing means a typed amount. */
+  laundry?: LaundryRecord;
   /** Key for a compressed JPEG kept in this browser. Null when no photo is attached. */
   receiptId: string | null;
 }

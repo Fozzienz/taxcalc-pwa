@@ -2,6 +2,12 @@
 
 What’s new in TaxTrack. Plain language only.
 
+## [Unreleased]
+
+### Added
+
+- Laundry can be one wash, or loads each week.
+
 ## [0.8.0] - 2026-11-27
 
 ### Added

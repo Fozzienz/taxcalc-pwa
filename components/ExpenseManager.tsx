@@ -10,6 +10,7 @@ import { createId } from "@/lib/id";
 import { prepareReceipt, receiptKind, receiptLabel } from "@/lib/receiptImage";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
 import { putReceipt, readCachedReceipt, subscribeReceipts } from "@/lib/receiptStore";
+import { laundryAmount, laundryBasis, parseLoadCount, parseWeekCount, type LaundryRecord } from "@/lib/laundry";
 import { formatCents, formatMoney, portionCents, toCents } from "@/lib/money";
 import {
   canShareWork,
@@ -52,6 +53,10 @@ interface FormState {
   tripTo: string;
   tripPurpose: TripPurpose;
   tripTimes: string;
+  laundryMode: "once" | "weekly";
+  laundryWork: string;
+  laundryMixed: string;
+  laundryWeeks: string;
   receiptId: string | null;
   pendingImage: string | null;
   removeReceipt: boolean;
@@ -81,6 +86,10 @@ function blankForm(year: FinancialYear): FormState {
     tripTo: "",
     tripPurpose: "work",
     tripTimes: "1",
+    laundryMode: "once",
+    laundryWork: "",
+    laundryMixed: "",
+    laundryWeeks: "52",
     receiptId: null,
     pendingImage: null,
     removeReceipt: false,
@@ -111,6 +120,10 @@ function fromExpense(expense: Expense): FormState {
     tripTo: expense.tripTo ?? "",
     tripPurpose: expense.tripPurpose === "self-education" ? "self-education" : "work",
     tripTimes: String(expense.tripTimes ?? 1),
+    laundryMode: expense.laundry?.weeks ? "weekly" : "once",
+    laundryWork: expense.laundry ? String(expense.laundry.workLoads || "") : "",
+    laundryMixed: expense.laundry ? String(expense.laundry.mixedLoads || "") : "",
+    laundryWeeks: expense.laundry?.weeks ? String(expense.laundry.weeks) : "52",
     receiptId: expense.receiptId,
     pendingImage: null,
     removeReceipt: false,
@@ -165,8 +178,6 @@ export function ExpenseManager({
   const [openMonths, setOpenMonths] = useState<Set<string> | null>(null);
   const [editorOpen, setEditorOpen] = useState(() => Boolean(editingId || draftDate));
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [workLoads, setWorkLoads] = useState("");
-  const [mixedLoads, setMixedLoads] = useState("");
   const [compressing, setCompressing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
@@ -194,20 +205,53 @@ export function ExpenseManager({
       ? assetTreatment({ category: form.category, amount: amountValue, isEquipment: form.category === "tools" || form.isEquipment })
       : "not-an-asset";
   const workUse = Number(form.workUsePercent);
-  const suggestedLaundry = (Number(workLoads) || 0) + (Number(mixedLoads) || 0) * 0.5;
+  const laundryWorkCount = form.category === "laundry" ? parseLoadCount(form.laundryWork) : 0;
+  const laundryMixedCount = form.category === "laundry" ? parseLoadCount(form.laundryMixed) : 0;
+  const laundryWeekCount = form.laundryMode === "weekly" ? parseWeekCount(form.laundryWeeks) : 1;
+  const laundryReady =
+    form.category === "laundry" &&
+    laundryWorkCount !== null &&
+    laundryMixedCount !== null &&
+    laundryWeekCount !== null &&
+    laundryWorkCount + laundryMixedCount > 0;
+  const laundryRecord: LaundryRecord | null = laundryReady
+    ? {
+        workLoads: laundryWorkCount ?? 0,
+        mixedLoads: laundryMixedCount ?? 0,
+        ...(form.laundryMode === "weekly" ? { weeks: laundryWeekCount ?? 1 } : {}),
+      }
+    : null;
+  const laundryQuote = laundryRecord ? `${laundryBasis(laundryRecord)} · ${formatMoney(laundryAmount(laundryRecord))}` : "";
+
+  function withLaundry(current: FormState, patch: Partial<FormState>): FormState {
+    const next = { ...current, ...patch };
+    if (next.category !== "laundry") return next;
+    const work = parseLoadCount(next.laundryWork);
+    const mixed = parseLoadCount(next.laundryMixed);
+    const weeks = next.laundryMode === "weekly" ? parseWeekCount(next.laundryWeeks) : 1;
+    if (work === null || mixed === null || weeks === null || work + mixed === 0) return next;
+    const amount = laundryAmount({ workLoads: work, mixedLoads: mixed, ...(next.laundryMode === "weekly" ? { weeks } : {}) });
+    return { ...next, amount: amount.toFixed(2) };
+  }
 
   function updateCategory(category: ExpenseCategory) {
-    setForm((current) => ({
-      ...current,
-      category,
-      dgrConfirmed: category === "donations" ? current.dgrConfirmed : false,
-      isEquipment: category === "self-education" || category === "other" ? current.isEquipment : false,
-      workUsePercent: canShareWork(category) ? current.workUsePercent : "100",
-      shareMode: canShareWork(category) ? current.shareMode : "all",
-      taxAffair: category === "tax-affairs" ? current.taxAffair : "other",
-      kilometres: category === "car" ? current.kilometres : "",
-      vehicle: category === "car" ? current.vehicle : "",
-    }));
+    setForm((current) => {
+      const next: FormState = {
+        ...current,
+        category,
+        dgrConfirmed: category === "donations" ? current.dgrConfirmed : false,
+        isEquipment: category === "self-education" || category === "other" ? current.isEquipment : false,
+        workUsePercent: canShareWork(category) ? current.workUsePercent : "100",
+        shareMode: canShareWork(category) ? current.shareMode : "all",
+        taxAffair: category === "tax-affairs" ? current.taxAffair : "other",
+        kilometres: category === "car" ? current.kilometres : "",
+        vehicle: category === "car" ? current.vehicle : "",
+        ...(category === "laundry" && current.category !== "laundry" && !current.laundryWork && !current.laundryMixed
+          ? { laundryMode: "weekly" as const, laundryWeeks: current.laundryWeeks || "52" }
+          : {}),
+      };
+      return withLaundry(next, {});
+    });
   }
 
   async function attachReceipt(file: File | undefined) {
@@ -238,6 +282,7 @@ export function ExpenseManager({
       return;
     }
     let amount = Number(form.amount);
+    let laundry: LaundryRecord | undefined;
     let kilometres: number | null = null;
     let times = 1;
     if (carTrip) {
@@ -274,6 +319,27 @@ export function ExpenseManager({
         amount = tripCents / 100;
       }
     } else {
+      if (form.category === "laundry") {
+        const work = parseLoadCount(form.laundryWork);
+        const mixed = parseLoadCount(form.laundryMixed);
+        if (work === null || mixed === null) {
+          setError("Enter laundry loads as a whole number, up to 99.");
+          return;
+        }
+        if (work + mixed > 0) {
+          if (form.laundryMode === "weekly") {
+            const weeks = parseWeekCount(form.laundryWeeks);
+            if (weeks === null) {
+              setError("Enter the weeks as a whole number from 1 to 53.");
+              return;
+            }
+            laundry = { workLoads: work, mixedLoads: mixed, weeks };
+          } else {
+            laundry = { workLoads: work, mixedLoads: mixed };
+          }
+          amount = laundryAmount(laundry);
+        }
+      }
       if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
         setError("Enter an amount greater than zero.");
         return;
@@ -353,11 +419,10 @@ export function ExpenseManager({
           }
         : {}),
       ...(runningCost ? { carRecord: "cost" as const, carCost: form.carCost } : {}),
+      ...(laundry ? { laundry } : {}),
       receiptId,
     });
     setForm(blankForm(year));
-    setWorkLoads("");
-    setMixedLoads("");
     setError(null);
     setConfirmDelete(false);
     setEditorOpen(false);
@@ -369,8 +434,6 @@ export function ExpenseManager({
   function openNew() {
     const next = blankForm(year);
     setForm(draftDate ? { ...next, date: draftDate } : next);
-    setWorkLoads("");
-    setMixedLoads("");
     setError(null);
     setConfirmDelete(false);
     setEditorOpen(true);
@@ -378,8 +441,6 @@ export function ExpenseManager({
 
   function openExpense(expense: Expense) {
     setForm(fromExpense(expense));
-    setWorkLoads("");
-    setMixedLoads("");
     setError(null);
     setConfirmDelete(false);
     setEditorOpen(true);
@@ -388,8 +449,6 @@ export function ExpenseManager({
   function closeEditor() {
     setEditorOpen(false);
     setForm(blankForm(year));
-    setWorkLoads("");
-    setMixedLoads("");
     setError(null);
     setConfirmDelete(false);
     onDismiss?.();
@@ -624,7 +683,17 @@ export function ExpenseManager({
                 required
                 maxLength={160}
                 value={form.description}
-                placeholder={form.category === "car" && form.carRecord === "cost" && carMethod === "logbook" ? "Fuel, March" : form.category === "car" ? "Client meeting, Brisbane" : "Desk chair"}
+                placeholder={
+                  form.category === "laundry" && form.laundryMode === "weekly"
+                    ? "Work laundry for the year"
+                    : form.category === "laundry"
+                      ? "One wash"
+                      : form.category === "car" && form.carRecord === "cost" && carMethod === "logbook"
+                        ? "Fuel, March"
+                        : form.category === "car"
+                          ? "Client meeting, Brisbane"
+                          : "Desk chair"
+                }
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
               />
             </Field>
@@ -636,8 +705,18 @@ export function ExpenseManager({
                 <TextBox inputMode="decimal" placeholder="0" value={form.kilometres} onChange={(event) => setForm({ ...form, kilometres: event.target.value })} />
               </Field>
             ) : (
-              <Field label="Amount (AUD)" required hint="Full cost for equipment. Work-related amount for other expenses.">
-                <TextBox inputMode="decimal" placeholder="0.00" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
+              <Field
+                label="Amount (AUD)"
+                required
+                hint={
+                  laundryQuote
+                    ? `${laundryQuote}. Clear the loads to type a different amount, such as dry cleaning.`
+                    : form.category === "laundry"
+                      ? "Leave the loads blank to type a dollar amount, such as dry cleaning."
+                      : "Full cost for equipment. Work-related amount for other expenses."
+                }
+              >
+                <TextBox inputMode="decimal" placeholder="0.00" readOnly={Boolean(laundryRecord)} value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
               </Field>
             )}
             <Field
@@ -779,23 +858,49 @@ export function ExpenseManager({
               </Field>
             </div>
           ) : null}
+          {form.category === "laundry" ? (
+            <div className="mt-3">
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-ink p-1" role="group" aria-label="Laundry entry">
+                {(
+                  [
+                    ["weekly", "Each week"],
+                    ["once", "This wash"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={form.laundryMode === value}
+                    className={form.laundryMode === value ? "focus-ring rounded-md bg-mint px-3 py-2 text-sm font-semibold text-ink" : "focus-ring rounded-md px-3 py-2 text-sm font-semibold text-fog"}
+                    onClick={() => setForm((current) => withLaundry(current, { laundryMode: value, laundryWeeks: current.laundryWeeks || "52" }))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs leading-5 text-fog">
+                {form.laundryMode === "weekly"
+                  ? "The usual week. Lower the weeks for leave, or a stretch with no laundry. For a different week, take it out of the weeks and add that wash on its own."
+                  : "One wash on its own. Use this as well as a weekly pattern when a week does not fit."}
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label={form.laundryMode === "weekly" ? "Work-only loads a week" : "Work-only loads"} hint="$1 a load. Eligible work clothes only.">
+                  <TextBox inputMode="numeric" value={form.laundryWork} onChange={(event) => setForm((current) => withLaundry(current, { laundryWork: event.target.value }))} />
+                </Field>
+                <Field label={form.laundryMode === "weekly" ? "Mixed loads a week" : "Mixed loads"} hint="50 cents a load. Private clothes in the same wash.">
+                  <TextBox inputMode="numeric" value={form.laundryMixed} onChange={(event) => setForm((current) => withLaundry(current, { laundryMixed: event.target.value }))} />
+                </Field>
+                {form.laundryMode === "weekly" ? (
+                  <Field label="Weeks" hint="A full year is 52. Use fewer for leave or time you were not working.">
+                    <TextBox inputMode="numeric" value={form.laundryWeeks} onChange={(event) => setForm((current) => withLaundry(current, { laundryWeeks: event.target.value }))} />
+                  </Field>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
           <Field label="Note">
             <TextBox maxLength={500} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
           </Field>
-
-          {form.category === "laundry" ? (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="Work-only loads">
-                <TextBox inputMode="numeric" value={workLoads} onChange={(event) => setWorkLoads(event.target.value)} />
-              </Field>
-              <Field label="Mixed loads">
-                <TextBox inputMode="numeric" value={mixedLoads} onChange={(event) => setMixedLoads(event.target.value)} />
-              </Field>
-              <button type="button" className={buttonClass.ghost} disabled={suggestedLaundry <= 0} onClick={() => setForm({ ...form, amount: suggestedLaundry.toFixed(2) })}>
-                Use {formatMoney(suggestedLaundry)}
-              </button>
-            </div>
-          ) : null}
 
           {form.category === "donations" ? (
             <label className="mt-3 flex items-start gap-3 text-sm">
@@ -971,7 +1076,7 @@ export function ExpenseManager({
                             <p className="mt-0.5 text-xs text-fog">
                               {expense.category === "car"
                                 ? carLine(expense, claimCents, carMethod)
-                                : `${expense.date.split("-").reverse().join("/")} · ${formatCents(toCents(expense.amount))} · ${categoryById(expense.category).label}${expense.category === "tax-affairs" && expense.taxAffair === "litigation" ? " · Litigation" : ""}${expense.merchant ? ` · ${expense.merchant}` : ""} · ${expenseStatus(expense, claimCents)}`}
+                                : `${expense.date.split("-").reverse().join("/")} · ${formatCents(toCents(expense.amount))} · ${categoryById(expense.category).label}${expense.laundry ? ` · ${laundryBasis(expense.laundry)}` : ""}${expense.category === "tax-affairs" && expense.taxAffair === "litigation" ? " · Litigation" : ""}${expense.merchant ? ` · ${expense.merchant}` : ""}${expense.laundry ? "" : ` · ${expenseStatus(expense, claimCents)}`}`}
                             </p>
                           </button>
                         </li>
