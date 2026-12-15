@@ -24,6 +24,7 @@ import type {
 import { CATEGORIES, RENTAL_CATEGORIES } from "@/lib/types";
 import { createId } from "@/lib/id";
 import { isReceiptFile } from "@/lib/receiptImage";
+import { laundryAmount, type LaundryRecord } from "@/lib/laundry";
 
 export const BACKUP_NOTE =
   "Private TaxTrack backup. This file is a copy you keep. The app encrypts records on the device before they are stored.";
@@ -71,6 +72,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function push(errors: string[], message: string) {
   if (errors.length < 12) errors.push(message);
   else if (errors.length === 12) errors.push("Further problems were hidden. Fix these and check the file again.");
+}
+
+function readLaundry(value: unknown, amount: number, label: string, errors: string[]): LaundryRecord | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) {
+    push(errors, `${label} has a laundry count TaxTrack cannot read.`);
+    return null;
+  }
+  const workLoads = value.workLoads;
+  const mixedLoads = value.mixedLoads;
+  if (typeof workLoads !== "number" || !Number.isInteger(workLoads) || workLoads < 0 || workLoads > 99) {
+    push(errors, `${label} needs a whole number of work-only loads, from 0 to 99.`);
+    return null;
+  }
+  if (typeof mixedLoads !== "number" || !Number.isInteger(mixedLoads) || mixedLoads < 0 || mixedLoads > 99) {
+    push(errors, `${label} needs a whole number of mixed loads, from 0 to 99.`);
+    return null;
+  }
+  if (workLoads + mixedLoads < 1) {
+    push(errors, `${label} needs at least one laundry load.`);
+    return null;
+  }
+  let weeks: number | undefined;
+  if (value.weeks !== undefined && value.weeks !== null) {
+    if (typeof value.weeks !== "number" || !Number.isInteger(value.weeks) || value.weeks < 1 || value.weeks > 53) {
+      push(errors, `${label} needs the laundry weeks as a whole number from 1 to 53.`);
+      return null;
+    }
+    weeks = value.weeks;
+  }
+  const laundry = { workLoads, mixedLoads, ...(weeks ? { weeks } : {}) };
+  if (laundryAmount(laundry) !== amount) {
+    push(errors, `${label} laundry amount does not match the loads.`);
+    return null;
+  }
+  return laundry;
 }
 
 function emptyBackupYear(): BackupYear {
@@ -151,6 +188,7 @@ export function backupToState(file: BackupFile): AppState {
         ...(expense.tripTimes && expense.tripTimes > 1 ? { tripTimes: expense.tripTimes } : {}),
         ...(typeof expense.workAmount === "number" ? { workAmount: expense.workAmount } : {}),
         ...(expense.taxAffair === "litigation" ? { taxAffair: expense.taxAffair } : {}),
+        ...(expense.laundry ? { laundry: expense.laundry } : {}),
         receiptId: expense.receiptId,
       })),
       rentalExpenses: (source.rentalExpenses ?? []).map((expense) => ({ ...expense })),
@@ -416,6 +454,8 @@ function validateExpenses(value: unknown, year: FinancialYear, errors: string[])
       push(errors, `${label} needs litigation or other costs for the tax fee.`);
       return;
     }
+    const laundry = readLaundry(item.laundry, item.amount, label, errors);
+    if (laundry === null) return;
     let tripTimes: number | undefined;
     if (item.tripTimes !== undefined) {
       if (typeof item.tripTimes !== "number" || !Number.isInteger(item.tripTimes) || item.tripTimes < 1 || item.tripTimes > 99) {
@@ -468,6 +508,7 @@ function validateExpenses(value: unknown, year: FinancialYear, errors: string[])
       ...(tripTimes && tripTimes > 1 ? { tripTimes } : {}),
       ...(workAmount !== undefined ? { workAmount } : {}),
       ...(taxAffair === "litigation" ? { taxAffair } : {}),
+      ...(laundry ? { laundry } : {}),
       receiptId,
       ...(receiptImage ? { receiptImage } : {}),
     });

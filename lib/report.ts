@@ -1,6 +1,7 @@
 import { assetTreatment, EXPORT_DISCLAIMER, RECORD_KEEPING, type FinancialYear } from "@/lib/ato-rules";
 import { expenseClaimCents } from "@/lib/calculations";
 import { carClaims, formatKilometres, isCarCost, isCarTrip, logbookCostClaims, summariseLogbook, tripTimes } from "@/lib/car";
+import { laundryBasis } from "@/lib/laundry";
 import { formatMonth, formatPeriod, formatTimestamp } from "@/lib/dates";
 import { deductionCents, formatCents, formatHours, formatWholeDollars, toCents, wholeDollarsFromCents } from "@/lib/money";
 import { assetYearClaim, depreciationForPeriod, depreciationMethodLabel } from "@/lib/depreciation";
@@ -226,7 +227,7 @@ export function buildYearReport(
         claimLabel: formatCents(claim),
         amountLabel: formatCents(toCents(expense.amount)),
         included: inclusion(expense, claim, wfhMethod, carMethod),
-        notes: expense.notes,
+        notes: [expense.laundry ? laundryBasis(expense.laundry) : "", expense.notes].filter(Boolean).join(". "),
         ...receiptCell(expense, wfhMethod, paths),
       };
     }),

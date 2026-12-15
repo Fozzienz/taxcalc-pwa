@@ -1,5 +1,6 @@
 import { assetTreatment, yearById } from "../lib/ato-rules";
-import { backupFilename, mergeBackups, validateBackup } from "../lib/backup";
+import { backupFilename, backupToState, mergeBackups, validateBackup } from "../lib/backup";
+import { laundryAmount, laundryBasis } from "../lib/laundry";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { backupFromZipBytes, backupToZipBytes } from "../lib/backupZip";
 import { calculateClaims } from "../lib/calculations";
@@ -504,6 +505,40 @@ const legacyExpense = validateBackup({
   },
 });
 assert(legacyExpense.ok && legacyExpense.data.years["2025-26"].expenses[0]?.kilometres === null, "an expense without kilometres still opens");
+assert(laundryAmount({ workLoads: 2, mixedLoads: 0, weeks: 48 }) === 96, "two work-only loads a week for 48 weeks is $96");
+assert(laundryAmount({ workLoads: 0, mixedLoads: 2, weeks: 52 }) === 52, "two mixed loads a week for 52 weeks is $52");
+assert(laundryAmount({ workLoads: 1, mixedLoads: 1 }) === 1.5, "one of each load is $1.50");
+assert(laundryBasis({ workLoads: 2, mixedLoads: 0, weeks: 48 }) === "2 work-only loads a week for 48 weeks", "laundry basis names the weeks");
+const laundryFile = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  settings: { defaultWfhHours: 7.6 },
+  years: {
+    "2025-26": {
+      dayLogs: [],
+      expenses: [
+        {
+          id: "wash",
+          date: "2025-08-01",
+          amount: 96,
+          category: "laundry",
+          description: "Work laundry",
+          merchant: "",
+          paymentMethod: "other",
+          notes: "",
+          dgrConfirmed: false,
+          isEquipment: false,
+          workUsePercent: 100,
+          receiptId: null,
+          laundry: { workLoads: 2, mixedLoads: 0, weeks: 48 },
+        },
+      ],
+    },
+  },
+});
+assert(laundryFile.ok, "a weekly laundry pattern is accepted");
+if (laundryFile.ok) assert(backupToState(laundryFile.data).years["2025-26"].expenses[0]?.laundry?.weeks === 48, "a weekly laundry pattern reopens");
 
 const changelog = parseChangelog("## [Unreleased]\n\n### Added\n\n- 2026-11-13 — Rental properties\n");
 assert(changelog.releases[0]?.version === "Unreleased" && changelog.releases[0].subsections[0]?.items[0]?.date === "2026-11-13", "the changelog keeps the date on each item");

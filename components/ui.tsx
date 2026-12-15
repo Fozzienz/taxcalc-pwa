@@ -59,7 +59,7 @@ export function TextBox({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { onClear?: () => void; clearLabel?: string }) {
   const text = value == null ? "" : String(value);
-  const show = text.length > 0 && type !== "date" && type !== "file" && type !== "checkbox" && type !== "radio";
+  const show = text.length > 0 && !props.readOnly && !props.disabled && type !== "date" && type !== "file" && type !== "checkbox" && type !== "radio";
   return (
     <div className="relative">
       <input
