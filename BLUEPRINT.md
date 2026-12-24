@@ -16,12 +16,12 @@ What is in the app, and what is waiting. This is a working list, not a promise o
 
 ## Later
 
-- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are in the working copy. Privacy and export checks are still waiting.
+- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are on production. Privacy, export checks, and the two-look fonts are still waiting.
 - A public marketing site, after the app has both looks. The plan is Phase 9. Decided: `/` is the marketing home, `/app` is the signed-in app, and there is no pricing page until the domain is owned. Payments later with Stripe.
 
 ## DeductaRoo plan
 
-Status: decisions recorded 24 December 2026. Sections 1 and 2, and the 0.9.0 export names, are on production. Sections 3 to 6 are on `feat/mileage-and-wfh`.
+Status: decisions recorded 24 December 2026. Sections 1 to 6 are on production as 0.9.0. Section 7 is next.
 
 Each section is its own branch and pull request, in order, with an entry under Unreleased in `CHANGELOG.md`. Historical changelog entries keep the TaxTrack name.
 
@@ -132,6 +132,7 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 - `components/MenuDrawer.tsx`: Look goes under Display, beside the existing Theme (Dark, Light, System). Achievements goes under Features, beside Rental Properties. The phone header is already full.
 - Retro is dark only. While it is on, Light and System wait. The header uses `logo-synthwave.svg`. Splash and sign-in use `logo.svg`.
 - The reduced-motion rule in `app/globals.css` already covers the whole app. Movement driven by JavaScript must check it as well.
+- The two-look fonts wait for Section 7. Default stays Plus Jakarta Sans. Retro uses Plus Jakarta Sans for body copy, Oxanium for headings, and Space Mono for figures.
 
 ### Section 3: car kilometres
 
@@ -181,6 +182,12 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 - Backup zips stay readable, so an accountant can open them. The FAQ says they are not encrypted.
 - Achievements add no tables, columns, analytics, or requests. Anything saved goes inside the existing encrypted record.
 - An older open copy of the app drops settings it does not know, then saves. New fields are optional, and losing one must never affect tax records.
+- Dual-theme fonts, still to do:
+  - Default (`default`): Plus Jakarta Sans for all UI copy, headings, and `tabular-nums` figures.
+  - Retro (`retro`): Plus Jakarta Sans for body copy and tables, Oxanium for headings and uppercase section eyebrows, and Space Mono with `tabular-nums` for currency totals, odometer kilometres, working-from-home hours, and dates.
+  - PDF summaries and Excel workbooks stay on standard print fonts, whichever look is on.
+  - Load the fonts with `next/font/google` in `app/layout.tsx`: `Plus_Jakarta_Sans` (`latin`, weights 400, 500, 600, 700, `--font-sans`), `Oxanium` (`latin`, weights 600 and 700, `--font-retro`), and `Space_Mono` (`latin`, weights 400 and 700, `--font-mono`). Put the three font variables on `<html>`, and use `--font-sans` as the body font.
+  - In `app/globals.css`, set `--dr-font-body`, `--dr-font-display`, and `--dr-font-figure` to the sans stack. Under `html[data-theme="retro"]`, point display at Oxanium and figures at Space Mono. Add `.dr-heading` and `.dr-figure`, with tabular numbers on figures.
 
 **Checks for every section**
 
