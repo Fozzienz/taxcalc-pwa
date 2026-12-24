@@ -3,11 +3,13 @@ import { FINANCIAL_YEARS } from "@/lib/ato-rules";
 import type { BackupFile } from "@/lib/backup";
 import { receiptExportPaths } from "@/lib/receiptFilename";
 
-const JSON_NAME = "taxtrack.json";
+const JSON_NAME = "deductaroo.json";
+const LEGACY_JSON_NAME = "taxtrack.json";
 
 const README = `DeductaRoo backup for one income year.
 
-taxtrack.json is that year's records. The file keeps that name so an older copy can still read it.
+deductaroo.json is that year's records.
+Older zips used taxtrack.json. This copy can still open those.
 The Excel workbook and the PDF are the reports for the same year.
 receipts/ holds each photo, PDF, or Word invoice from that year.
 Those filenames match the Receipt column in the Excel report.
@@ -41,7 +43,7 @@ export function backupFromZipBytes(bytes: Uint8Array): unknown {
   } catch {
     throw new Error("That zip could not be opened.");
   }
-  const json = files[JSON_NAME];
+  const json = files[JSON_NAME] ?? files[LEGACY_JSON_NAME];
   if (!json) throw new Error("That zip does not contain a DeductaRoo backup.");
   let parsed: unknown;
   try {

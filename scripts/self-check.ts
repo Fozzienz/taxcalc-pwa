@@ -256,15 +256,18 @@ if (jpeg.ok) {
   assert(packed["DeductaRoo-Report-2025-26.xlsx"]?.length === 3 && packed["DeductaRoo-Report-2025-26.pdf"]?.length === 2, "a year zip carries the excel and pdf");
   const receiptName = Object.keys(packed).find((name) => name.startsWith("receipts/") && name.endsWith(".jpg"));
   assert(Boolean(receiptName?.includes("2025-08-01") && receiptName.includes("_shot_") && receiptName.includes("12.00")), "a receipt is named with the date, description, and amount");
-  const saved = JSON.parse(new TextDecoder().decode(packed["taxtrack.json"] ?? new Uint8Array())) as {
+  const saved = JSON.parse(new TextDecoder().decode(packed["deductaroo.json"] ?? new Uint8Array())) as {
     years: Record<string, { expenses: Array<{ receiptId?: string; receiptFile?: string }> }>;
   };
+  assert(!packed["taxtrack.json"], "a new year zip names the records deductaroo.json");
+  assert(new TextDecoder().decode(packed["README.txt"] ?? new Uint8Array()).includes("deductaroo.json"), "the zip readme names deductaroo.json");
   assert(saved.years["2025-26"]?.expenses[0]?.receiptFile === receiptName, "the backup records the receipt path");
   const restored = validateBackup(backupFromZipBytes(zipped));
   assert(restored.ok && restored.data.years["2025-26"].expenses[0]?.receiptImage === "data:image/jpeg;base64,abcd", "a zip backup keeps the receipt file");
   const legacyFiles = { ...packed };
   const legacyId = saved.years["2025-26"]?.expenses[0]?.receiptId ?? "";
   delete legacyFiles[receiptName ?? ""];
+  delete legacyFiles["deductaroo.json"];
   legacyFiles[`receipts/${legacyId}.jpg`] = packed[receiptName ?? ""] ?? new Uint8Array();
   const legacyJson = structuredClone(saved) as { years: Record<string, { expenses: Array<{ receiptFile?: string }> }> };
   delete legacyJson.years["2025-26"]?.expenses[0]?.receiptFile;
@@ -613,7 +616,7 @@ const changelog = parseChangelog("## [Unreleased]\n\n### Added\n\n- 2026-11-13 â
 assert(changelog.releases[0]?.version === "Unreleased" && changelog.releases[0].subsections[0]?.items[0]?.date === "2026-11-13", "the changelog keeps the date on each item");
 const published = readChangelog().releases.filter((release) => release.version !== "Unreleased");
 assert(published.some((release) => release.version === "0.7.0"), "the published changelog has the production version");
-assert(latestPublishedVersion(published) === "0.8.0", "the bell follows the latest published changelog");
+assert(latestPublishedVersion(published) === "0.9.0", "the bell follows the latest published changelog");
 assert(
   published.every((release) => release.subsections.every((subsection) => subsection.items.every((item) => !item.date && item.text.length < 90))),
   "published changelog bullets are short and undated",

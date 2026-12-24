@@ -4,6 +4,8 @@ What’s new in DeductaRoo. Plain language only.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
 ### Added
 
 - Laundry can be one wash, or loads each week.
@@ -13,6 +15,8 @@ What’s new in DeductaRoo. Plain language only.
 ### Changed
 
 - The app is now DeductaRoo, with the new name, logo, and icons.
+- The year zip names the records deductaroo.json.
+- The PDF shows the DeductaRoo logo and wordmark.
 
 ### Fixed
 
