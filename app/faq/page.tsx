@@ -8,40 +8,40 @@ import { BrandLogo } from "@/components/BrandLogo";
 const TOPICS: { id: string; title: string; body: string[] }[] = [
   {
     id: "what-taxtrack-is",
-    title: "What TaxTrack is",
+    title: "What DeductaRoo is",
     body: [DISCLAIMER],
   },
   {
     id: "records",
     title: "Where your records live",
     body: [
-      "Sign in before the summary. TaxTrack encrypts the income years, hours, expenses, assets, rentals, and receipt files on this device, then stores only unreadable text. That is the zero-knowledge model: the server cannot read the records or the recovery key. Signing in on another device opens the same records. Log off, beside the menu, returns to the sign-in page. Data and backup exports a zip of one income year, with the records, the Excel workbook, the PDF, and each receipt or invoice.",
-      "Delete account and data, in the menu, asks for your password and the words DELETE MY TAXTRACK. It then removes the sign-in, the encrypted records, and the copy on this device. A zip you already saved is the only copy left. This cannot be undone.",
+      "Sign in before the summary. DeductaRoo encrypts the income years, hours, expenses, assets, rentals, and receipt files on this device, then stores only unreadable text. That is the zero-knowledge model: the server cannot read the records or the recovery key. Signing in on another device opens the same records. Log off, beside the menu, returns to the sign-in page. Data and backup exports a zip of one income year, with the records, the Excel workbook, the PDF, and each receipt or invoice.",
+      "Delete account and data, in the menu, asks for your password and the words DELETE MY DEDUCTAROO. It then removes the sign-in, the encrypted records, and the copy on this device. A zip you already saved is the only copy left. This cannot be undone.",
     ],
   },
   {
     id: "recovery-key",
     title: "Recovery key",
-    body: ["The recovery key is shown once, on the first sign-in. TaxTrack does not keep a readable copy. Save it somewhere you can still open. A password reset asks for that key. Without it, the new password cannot open the records."],
+    body: ["The recovery key is shown once, on the first sign-in. DeductaRoo does not keep a readable copy. Save it somewhere you can still open. A password reset asks for that key. Without it, the new password cannot open the records."],
   },
   {
     id: "change-password",
     title: "Change password",
-    body: ["Menu, Account, then Change password. Enter the current password and the new one. TaxTrack wraps the records with the new password on this device. The recovery key stays the same. Forgot password is for when you cannot sign in, and that path asks for the recovery key."],
+    body: ["Menu, Account, then Change password. Enter the current password and the new one. DeductaRoo wraps the records with the new password on this device. The recovery key stays the same. Forgot password is for when you cannot sign in, and that path asks for the recovery key."],
   },
   {
     id: "another-device",
     title: "Another device",
-    body: ["Sign in with the same email and password. TaxTrack opens that account's records on this device. Changes are encrypted here and stored with the account, so the next sign-in opens the latest save. Data and backup can also save a zip of one income year, with the Excel workbook, the PDF, and the receipts. That file is yours to keep. Signing in is how the records move to another device."],
+    body: ["Sign in with the same email and password. DeductaRoo opens that account's records on this device. Changes are encrypted here and stored with the account, so the next sign-in opens the latest save. Data and backup can also save a zip of one income year, with the Excel workbook, the PDF, and the receipts. That file is yours to keep, and it is not encrypted, so an accountant can open it. Signing in is how the records move to another device."],
   },
   {
     id: "working-from-home",
     title: "Working from home",
     body: [
       "The ATO lets you use one method for an income year. Fixed rate, or actual costs. Use the Working from home switch on Expenses. The question mark beside it explains both methods. Do not add 70 cents an hour on top of the same power, phone, internet, or stationery bills.",
-      "Fixed rate. The ATO allows 70 cents for each hour you actually worked from home. TaxTrack multiplies the hours on the calendar by 70 cents, then drops the cents. Ten hours is $7. That rate is allowed to stand in for electricity and gas, phone, internet, and stationery and computer consumables. Keep at least one of those bills. Leave the bills out of Expenses, because the rate already covers them. The hours must be hours you worked, not a guess. A desk, computer, or other asset is still claimed on its own, under Assets.",
+      "Fixed rate. The ATO allows 70 cents for each hour you actually worked from home. DeductaRoo multiplies the hours on the calendar by 70 cents, then drops the cents. Ten hours is $7. That rate is allowed to stand in for electricity and gas, phone, internet, and stationery and computer consumables. Keep at least one of those bills. Leave the bills out of Expenses, because the rate already covers them. The hours must be hours you worked, not a guess. A desk, computer, or other asset is still claimed on its own, under Assets.",
       "Actual costs. The ATO allows the work share of what you actually paid, instead of 70 cents an hour. The hours on the calendar are only the record that you worked from home. They do not become dollars. On Expenses, add each bill under Electricity and gas, Phone, Internet, or Stationery and consumables, and set Work use %. A $420 power bill at 15% work use is a $63 claim. Phone, internet, and stationery use the same step. A four-week pattern of your work calls and data is a common way to choose the phone and internet percentage. Keep each bill.",
-      "TaxTrack does not include rent, mortgage interest, or council rates on your own home in either method. Usual working days are set in the menu. A usual day with nothing logged is an office day, and it does not add hours. Other days are shaded, and any day can still be changed. Mark Not working for a day you were not employed, such as between jobs. A standard day is set in the menu. Saving a new standard asks whether it applies to new days, or to work-from-home days already logged in that year. National public holidays, and the public holidays for the state or territory you choose in the menu, stay empty. A holiday only in part of that state, such as the Brisbane Ekka, is marked. For 2027–28, confirm the hourly rate with the ATO before you lodge. That year appears in the list from 1 July 2027.",
+      "DeductaRoo does not include rent, mortgage interest, or council rates on your own home in either method. Usual working days are set in the menu. A usual day with nothing logged is an office day, and it does not add hours. Other days are shaded, and any day can still be changed. Mark Not working for a day you were not employed, such as between jobs. A standard day is set in the menu. Saving a new standard asks whether it applies to new days, or to work-from-home days already logged in that year. National public holidays, and the public holidays for the state or territory you choose in the menu, stay empty. A holiday only in part of that state, such as the Brisbane Ekka, is marked. For 2027–28, confirm the hourly rate with the ATO before you lodge. That year appears in the list from 1 July 2027.",
     ],
   },
   {
@@ -63,7 +63,7 @@ const TOPICS: { id: string; title: string; body: string[] }[] = [
     id: "other-expenses",
     title: "Travel, shares, and tax fees",
     body: [
-      "Work-related travel is for nights away: flights, accommodation, and meals you paid. It is not the drive to your usual workplace, and TaxTrack does not invent a meal allowance.",
+      "Work-related travel is for nights away: flights, accommodation, and meals you paid. It is not the drive to your usual workplace, and DeductaRoo does not invent a meal allowance.",
       "An expense that was partly private can use a work percentage, or the work dollars. Fully work expenses stay on all of it. Donations, laundry, and car trips stay as they are. A logbook fuel bill is the full bill. The logbook percentage is applied when the claim is worked out.",
       "Tax agent fees are either litigation, or other costs of managing your tax affairs. ATO interest is left out. The ATO prefills that.",
       "Not sure yet keeps the date, the amount, and the receipt. The amount stays out of the total until you choose a real category.",
@@ -72,17 +72,17 @@ const TOPICS: { id: string; title: string; body: string[] }[] = [
   {
     id: "totals",
     title: "What the totals leave out",
-    body: ["Equipment and tools over $300 are marked as depreciating assets and are not included in the immediate deduction total. Add them under Assets. TaxTrack works out prime cost or diminishing value for each income year, using the days you held the item divided by 365, and drops the cents. An item of $300 or less, used mainly for work, is an immediate deduction in the year you first used it. Donations under $2 are not deductible, and a donation of $2 or more stays out of the total until you confirm it was to a deductible gift recipient. Laundry can be one wash, or the loads you do each week. A work-only load is $1 and a mixed load is 50 cents. Lower the weeks for leave. For a different week, take it out of the weeks and add that wash on its own. If that claim is more than $150, keep written evidence. Occupation-specific clothing and protective items are not the laundry shortcut."],
+    body: ["Equipment and tools over $300 are marked as depreciating assets and are not included in the immediate deduction total. Add them under Assets. DeductaRoo works out prime cost or diminishing value for each income year, using the days you held the item divided by 365, and drops the cents. An item of $300 or less, used mainly for work, is an immediate deduction in the year you first used it. Donations under $2 are not deductible, and a donation of $2 or more stays out of the total until you confirm it was to a deductible gift recipient. Laundry can be one wash, or the loads you do each week. A work-only load is $1 and a mixed load is 50 cents. Lower the weeks for leave. For a different week, take it out of the weeks and add that wash on its own. If that claim is more than $150, keep written evidence. Occupation-specific clothing and protective items are not the laundry shortcut."],
   },
   {
     id: "mytax",
     title: "Entering figures in myTax",
-    body: ["The Summary tab is the list to type from. Working-from-home hours and the whole-dollar amount sit with the other categories. If rental properties are enabled, their expenses are a separate total. Excel, the PDF, and a zip of the receipts are in the menu, under Data and backup. Type the figures into ATO myTax yourself. TaxTrack does not lodge a return."],
+    body: ["The Summary tab is the list to type from. Working-from-home hours and the whole-dollar amount sit with the other categories. If rental properties are enabled, their expenses are a separate total. Excel, the PDF, and a zip of the receipts are in the menu, under Data and backup. Type the figures into ATO myTax yourself. DeductaRoo does not lodge a return."],
   },
   {
     id: "rentals",
     title: "Rental properties",
-    body: ["Turn on Enable Rental Properties in the menu. For each address, log the rent you were paid and the expenses you paid: advertising, body corporate, borrowing costs, cleaning, council rates, gardening, insurance, loan interest, land tax, legal costs, pest control, agent fees, repairs, phone and postage, and water. Rent is income. The expense total is separate, and the cents are dropped. The summary and the Excel and PDF reports include them while the switch is on. Turn it off and the section hides. The records stay saved and travel in the encrypted copy. TaxTrack does not split private use, work out decline in value, or decide if a cost is a repair or a capital improvement."],
+    body: ["Turn on Enable Rental Properties in the menu. For each address, log the rent you were paid and the expenses you paid: advertising, body corporate, borrowing costs, cleaning, council rates, gardening, insurance, loan interest, land tax, legal costs, pest control, agent fees, repairs, phone and postage, and water. Rent is income. The expense total is separate, and the cents are dropped. The summary and the Excel and PDF reports include them while the switch is on. Turn it off and the section hides. The records stay saved and travel in the encrypted copy. DeductaRoo does not split private use, work out decline in value, or decide if a cost is a repair or a capital improvement."],
   },
 ];
 
@@ -133,14 +133,14 @@ export default function FaqPage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
       <Link href="/" className="text-sm font-semibold text-mint">
-        ← Back to TaxTrack
+        ← Back to DeductaRoo
       </Link>
       <div className="mt-4">
         <BrandLogo />
       </div>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Help and disclaimers</h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-fog">
-        A short guide to the organiser. The rules below are the ones TaxTrack applies. They are not personal tax advice.
+        A short guide to the organiser. The rules below are the ones DeductaRoo applies. They are not personal tax advice.
       </p>
       <p className="mt-3 text-sm font-semibold">
         <Link href="/terms" className="text-mint hover:underline">

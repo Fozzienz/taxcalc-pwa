@@ -182,7 +182,7 @@ export function buildYearReport(
   const carExpenses = expenses.filter((expense) => isCarTrip(expense));
 
   return {
-    filenameBase: `taxtrack-report-${year.id}`,
+    filenameBase: `DeductaRoo-Report-${year.id}`,
     yearLabel: year.label,
     period: formatPeriod(year.start, year.end),
     prepared: formatTimestamp(prepared.toISOString()),
@@ -303,8 +303,8 @@ export function buildCsvReport(
 ): string {
   const report = buildYearReport(year, data, prepared, options);
   const lines = [
-    csvLine(["=== TAXTRACK ==="]),
-    csvLine(["Product", "TaxTrack"]),
+    csvLine(["=== DEDUCTAROO ==="]),
+    csvLine(["Product", "DeductaRoo"]),
     csvLine(["Income year", report.yearLabel]),
     csvLine(["Period", report.period]),
     csvLine(["Prepared", report.prepared]),

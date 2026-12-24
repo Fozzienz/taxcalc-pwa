@@ -301,7 +301,7 @@ export function buildSummary(
         { label: "Enter", value: formatWholeDollars(rental.dollars), strong: true },
       ],
       notes: [
-        "Rent received is income. Enter is the rental expenses, with the cents dropped. TaxTrack does not split private use, work out decline in value, or decide if a repair is a capital improvement.",
+        "Rent received is income. Enter is the rental expenses, with the cents dropped. DeductaRoo does not split private use, work out decline in value, or decide if a repair is a capital improvement.",
       ],
     });
   }
@@ -339,7 +339,7 @@ export function buildSummary(
     ...(figures.workExpensesNeedEvidence
       ? ["Work-related expenses are over $300, so written evidence is required for the expenses you claim."]
       : []),
-    "Estimates only. TaxTrack is not the ATO and not a registered tax agent.",
+    "Estimates only. DeductaRoo is not the ATO and not a registered tax agent.",
   ];
 
   const model: Omit<SummaryModel, "text"> = {
@@ -379,10 +379,10 @@ function plainText(
   homeDollars: number,
 ): string {
   const lines = [
-    "TAXTRACK FIGURES FOR MYTAX",
+    "DEDUCTAROO FIGURES FOR MYTAX",
     `Income year ${year.label} (${formatPeriod(year.start, year.end)})`,
     "Whole dollars. Cents disregarded, not rounded.",
-    "Estimates from your TaxTrack records. Check them before you lodge.",
+    "Estimates from your DeductaRoo records. Check them before you lodge.",
     "",
   ];
 

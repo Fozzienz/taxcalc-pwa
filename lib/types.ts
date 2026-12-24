@@ -166,6 +166,8 @@ export interface AppState {
     workDays?: number[];
     /** Missing means Queensland. Public holidays on the calendar follow this. */
     holidayState?: AustralianState;
+    /** Missing means on. Tracks, streaks, and badges follow this. */
+    gamificationEnabled?: boolean;
   };
   properties?: RentalProperty[];
   assets?: DepreciatingAsset[];

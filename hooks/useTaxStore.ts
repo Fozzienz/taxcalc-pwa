@@ -307,6 +307,9 @@ function createApi(snapshot: Snapshot) {
     setRentalProperties(enabled: boolean) {
       update((current) => ({ ...current, settings: { ...current.settings, rentalProperties: enabled } }));
     },
+    setGamificationEnabled(enabled: boolean) {
+      update((current) => ({ ...current, settings: { ...current.settings, gamificationEnabled: enabled } }));
+    },
     setHolidayState(state: AustralianState) {
       update((current) => ({ ...current, settings: { ...current.settings, holidayState: state } }));
     },

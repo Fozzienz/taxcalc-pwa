@@ -16,7 +16,6 @@ import {
 import { unlockVaultWithPassword } from "@/lib/crypto/vaultCrypto";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
 import { clearPasswordRecovery, getVaultKey, passwordRecoveryPending, recoveryHoldActive, setRecoveryHold, setVaultKey, subscribeVault } from "@/lib/vaultSession";
-import { BrandLogo } from "@/components/BrandLogo";
 import { LegalLinks } from "@/components/LegalLinks";
 import { buttonClass, Field, Panel, TextBox } from "@/components/ui";
 
@@ -77,13 +76,13 @@ export function AuthScreen() {
     try {
       if (mode === "forgot") {
         await sendPasswordReset(email);
-        setNotice("Check your email for the reset link. It opens TaxTrack so you can set a new password with your recovery key.");
+        setNotice("Check your email for the reset link. It opens DeductaRoo so you can set a new password with your recovery key.");
         return;
       }
       if (mode === "signup") {
         const result = await signUpAccount(email, password);
         if (result.confirmEmail) {
-          setNotice("Check your email and confirm the account, then sign in. TaxTrack shows the recovery key on that first sign-in.");
+          setNotice("Check your email and confirm the account, then sign in. DeductaRoo shows the recovery key on that first sign-in.");
           setMode("signin");
           return;
         }
@@ -141,7 +140,7 @@ export function AuthScreen() {
       setPassword("");
       setConfirm("");
       setRecoveryInput("");
-      setNotice("Password updated. TaxTrack will open.");
+      setNotice("Password updated. DeductaRoo will open.");
     } catch (caught) {
       setError(accountError(caught));
     } finally {
@@ -197,7 +196,7 @@ export function AuthScreen() {
         ) : null}
         {mode === "signup" ? (
           <p className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-xs leading-5 text-paper">
-            A new sign-in password does not unlock records that are already encrypted. If you lose the password and the recovery key, TaxTrack cannot recover them.
+            A new sign-in password does not unlock records that are already encrypted. If you lose the password and the recovery key, DeductaRoo cannot recover them.
           </p>
         ) : null}
         {mode === "signup" ? (
@@ -249,7 +248,7 @@ export function AuthScreen() {
   );
 
   if (!supabaseConfigured) {
-    body = <p className="text-sm leading-6 text-fog">Sign-in is not set up on this copy of TaxTrack.</p>;
+    body = <p className="text-sm leading-6 text-fog">Sign-in is not set up on this copy of DeductaRoo.</p>;
   } else if (recoveryKey || (recoveryHoldActive() && !recoveryKey)) {
     body = recoveryKey ? (
       <>
@@ -262,7 +261,7 @@ export function AuthScreen() {
         </div>
         <p className="mt-4 break-all rounded-xl border border-line bg-ink px-3 py-3 font-mono text-sm">{recoveryKey}</p>
         <p className="mt-3 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-xs leading-5 text-paper">
-          If you lose this key and the password, the encrypted records cannot be opened. TaxTrack cannot reset them or read them.
+          If you lose this key and the password, the encrypted records cannot be opened. DeductaRoo cannot reset them or read them.
         </p>
         <button type="button" className={`${buttonClass.ghost} mt-3`} onClick={() => void navigator.clipboard.writeText(recoveryKey)}>
           Copy
@@ -319,7 +318,7 @@ export function AuthScreen() {
     body = (
       <>
         <h1 className="text-lg font-semibold tracking-tight">Unlock</h1>
-        <p className="mt-1 text-sm leading-6 text-fog">Signed in as {sessionEmail}. Enter the password to open TaxTrack on this device.</p>
+        <p className="mt-1 text-sm leading-6 text-fog">Signed in as {sessionEmail}. Enter the password to open DeductaRoo on this device.</p>
         <form
           className="mt-4 grid gap-3"
           onSubmit={(event) => {
@@ -344,7 +343,11 @@ export function AuthScreen() {
 
   return (
     <div className="flex min-h-full flex-col items-center justify-center px-4 py-10">
-      <BrandLogo />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/assets/default/logo.svg" alt="DeductaRoo" width={220} height={173} className="theme-logo-default h-28 w-auto" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/assets/retro/logo.svg" alt="DeductaRoo" width={220} height={164} className="theme-logo-retro h-28 w-auto" />
+      <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-fog">Australian Tax Deduction Log</p>
       <div className="mt-6 w-full max-w-md">
         <Panel>{body}</Panel>
       </div>

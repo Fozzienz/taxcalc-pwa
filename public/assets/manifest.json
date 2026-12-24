@@ -1,0 +1,186 @@
+{
+  "brand": "DeductaRoo",
+  "themes": [
+    "default",
+    "retro"
+  ],
+  "assetPathPattern": "/assets/{theme}/{file}",
+  "coreAssets": {
+    "logo": "logo.svg",
+    "logoHorizontalDefault": "logo-horizontal.svg",
+    "logoMarkDefault": "logo-mark.svg",
+    "logoAltRetro": "logo-synthwave.svg",
+    "mascot": "mascot.svg",
+    "car": "car.svg"
+  },
+  "achievements": [
+    {
+      "id": "mileage-500-km",
+      "tier": "mini",
+      "category": "mileage",
+      "label": "500 KM",
+      "rule": "totalMileageKm >= 500",
+      "file": "badges/mileage-500-km.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "mileage-1000-km",
+      "tier": "mini",
+      "category": "mileage",
+      "label": "1,000 KM",
+      "rule": "totalMileageKm >= 1000",
+      "file": "badges/mileage-1000-km.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "mileage-2500-km",
+      "tier": "mini",
+      "category": "mileage",
+      "label": "2,500 KM",
+      "rule": "totalMileageKm >= 2500",
+      "file": "badges/mileage-2500-km.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "mileage-3000-km",
+      "tier": "mini",
+      "category": "mileage",
+      "label": "3,000 KM",
+      "rule": "totalMileageKm >= 3000",
+      "file": "badges/mileage-3000-km.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "mileage-5000-km",
+      "tier": "core",
+      "category": "mileage",
+      "label": "5,000 KM Maxed",
+      "rule": "totalMileageKm >= 5000",
+      "file": "badges/mileage-5000-km.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "wfh-50-hrs",
+      "tier": "mini",
+      "category": "wfh",
+      "label": "50 WFH Hrs",
+      "rule": "totalWfhHours >= 50",
+      "file": "badges/wfh-50-hrs.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "wfh-100-hrs",
+      "tier": "core",
+      "category": "wfh",
+      "label": "100 WFH Hrs",
+      "rule": "totalWfhHours >= 100",
+      "file": "badges/wfh-100-hrs.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "wfh-100-aud",
+      "tier": "mini",
+      "category": "wfh",
+      "label": "$100 WFH",
+      "rule": "estimatedWfhDeductionAud >= 100",
+      "file": "badges/wfh-100-aud.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "wfh-250-hrs",
+      "tier": "mini",
+      "category": "wfh",
+      "label": "250 WFH Hrs",
+      "rule": "totalWfhHours >= 250",
+      "file": "badges/wfh-250-hrs.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "wfh-500-hrs",
+      "tier": "core",
+      "category": "wfh",
+      "label": "500 WFH Hrs",
+      "rule": "totalWfhHours >= 500",
+      "file": "badges/wfh-500-hrs.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "receipts-10",
+      "tier": "mini",
+      "category": "receipts",
+      "label": "10 Receipts",
+      "rule": "receiptCount >= 10",
+      "file": "badges/receipts-10.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "shoebox-slayer",
+      "tier": "core",
+      "category": "receipts",
+      "label": "Shoebox Slayer",
+      "rule": "receiptCount >= 25",
+      "file": "badges/shoebox-slayer.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "audit-shielded",
+      "tier": "core",
+      "category": "audit",
+      "label": "Audit Shielded",
+      "rule": "expenseCount >= 1 && auditReadinessPct === 100",
+      "file": "badges/audit-shielded.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "claim-club-1k",
+      "tier": "core",
+      "category": "claims",
+      "label": "$1K Claim Club",
+      "rule": "estimatedTotalDeductionAud >= 1000",
+      "file": "badges/claim-club-1k.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "vault-keeper",
+      "tier": "core",
+      "category": "security",
+      "label": "Vault Keeper",
+      "rule": "hasDownloadedEncryptedBackup === true",
+      "file": "badges/vault-keeper.svg",
+      "includedInZip": true
+    },
+    {
+      "id": "eofy-ready",
+      "tier": "core",
+      "category": "eofy",
+      "label": "EOFY Ready",
+      "rule": "expenseCount >= 1 && auditReadinessPct === 100 && hasDownloadedEncryptedBackup === true",
+      "file": "badges/eofy-ready.svg",
+      "includedInZip": true
+    }
+  ],
+  "version": "5.0.0",
+  "brandIcons": {
+    "faviconIco": "/favicon.ico",
+    "faviconAdaptiveSvg": "/favicon.svg",
+    "faviconLight": [
+      "/favicon-light-32x32.png",
+      "/favicon-light-48x48.png"
+    ],
+    "faviconDark": [
+      "/favicon-dark-32x32.png",
+      "/favicon-dark-48x48.png"
+    ],
+    "appleTouchIcon": "/apple-touch-icon.png",
+    "pwaStandard": [
+      "/icon-192.png",
+      "/icon-512.png"
+    ],
+    "pwaMaskable": [
+      "/icon-192-maskable.png",
+      "/icon-512-maskable.png"
+    ],
+    "ogImage": "/og-image.png",
+    "webManifest": "/site.webmanifest"
+  }
+}

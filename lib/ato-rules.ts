@@ -59,7 +59,7 @@ export const FINANCIAL_YEARS: readonly FinancialYear[] = [
     wfhCentsPerHour: WFH_CENTS_PER_HOUR,
     carCentsPerKm: 91,
     rateNote:
-      "TaxTrack uses 70 cents an hour, the fixed rate published from 1 July 2024 and confirmed for 2024–25 and 2025–26. Confirm the 2026–27 hourly rate before you lodge. Car expenses use 91 cents a kilometre.",
+      "DeductaRoo uses 70 cents an hour, the fixed rate published from 1 July 2024 and confirmed for 2024–25 and 2025–26. Confirm the 2026–27 hourly rate before you lodge. Car expenses use 91 cents a kilometre.",
   },
   {
     id: "2027-28",
@@ -69,7 +69,7 @@ export const FINANCIAL_YEARS: readonly FinancialYear[] = [
     wfhCentsPerHour: WFH_CENTS_PER_HOUR,
     carCentsPerKm: 91,
     rateNote:
-      "TaxTrack uses 70 cents an hour, and 91 cents a kilometre, until the ATO publishes the 2027–28 rates. Confirm both before you lodge.",
+      "DeductaRoo uses 70 cents an hour, and 91 cents a kilometre, until the ATO publishes the 2027–28 rates. Confirm both before you lodge.",
   },
 ] as const;
 
@@ -81,13 +81,13 @@ export const FIXED_RATE_INCLUDES = [
 ] as const;
 
 export const DISCLAIMER =
-  "TaxTrack keeps your records. It is not a registered tax agent, it does not give tax or financial advice, and it does not lodge a return. Figures are estimates from what you enter. Check the rates and the figures with the ATO or a registered tax agent before you lodge.";
+  "DeductaRoo keeps your records. It is not a registered tax agent, it does not give tax or financial advice, and it does not lodge a return. Figures are estimates from what you enter. Check the rates and the figures with the ATO or a registered tax agent before you lodge.";
 
 export const RECORD_KEEPING =
   "Keep this report with the zip of your receipts for five years from the day you lodge. For a depreciating asset, keep the record for five years after your last decline-in-value claim for that asset. On the fixed rate, also keep one bill for electricity, phone, internet, and stationery. On actual costs, keep the bills.";
 
 export const EXPORT_DISCLAIMER =
-  "TaxTrack is a record-keeping organiser, not a registered tax agent and not the ATO. It does not give tax or financial advice and it does not lodge a return. Totals are estimates from what you entered, using the rates stored in the app for this income year. Confirm the rates, your eligibility, and these figures with the ATO or a registered tax agent before you lodge. Keep this file with your records. If the password and the recovery key are both lost, encrypted records in TaxTrack cannot be recovered.";
+  "DeductaRoo is a record-keeping organiser, not a registered tax agent and not the ATO. It does not give tax or financial advice and it does not lodge a return. Totals are estimates from what you entered, using the rates stored in the app for this income year. Confirm the rates, your eligibility, and these figures with the ATO or a registered tax agent before you lodge. Keep this file with your records. If the password and the recovery key are both lost, encrypted records in DeductaRoo cannot be recovered.";
 
 export const CATEGORY_HINTS: Record<ExpenseCategory, string> = {
   clothing:

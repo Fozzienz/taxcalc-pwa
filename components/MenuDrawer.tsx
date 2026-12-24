@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronDown, Clock, MapPin, Menu, Palette, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { isValidHours } from "@/lib/dates";
 import { HOLIDAY_STATES, type AustralianState } from "@/lib/holidays";
-import type { TextScale, ThemePreference } from "@/lib/display";
+import type { TextScale, ThemePreference, UiTheme } from "@/lib/display";
 import { formatHours } from "@/lib/money";
 import { buttonClass, Field, inputClass, TextBox } from "@/components/ui";
 
@@ -14,6 +14,11 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: "dark", label: "Dark" },
   { value: "light", label: "Light" },
   { value: "system", label: "System" },
+];
+
+const LOOKS: { value: UiTheme; label: string }[] = [
+  { value: "default", label: "Default" },
+  { value: "retro", label: "Retro" },
 ];
 
 const USUAL_DAYS = [
@@ -48,14 +53,18 @@ export function MenuButton({ onClick }: { onClick: () => void }) {
 export function MenuDrawer({
   theme,
   textScale,
+  uiTheme,
   onTheme,
   onTextScale,
+  onUiTheme,
   onClose,
   onBackup,
   onAccount,
   onDeleteAccount,
   rentalsEnabled,
   onRentals,
+  achievementsEnabled,
+  onAchievements,
   standardHours,
   yearLabel,
   yearWfhDays,
@@ -67,14 +76,18 @@ export function MenuDrawer({
 }: {
   theme: ThemePreference;
   textScale: TextScale;
+  uiTheme: UiTheme;
   onTheme: (theme: ThemePreference) => void;
   onTextScale: (scale: TextScale) => void;
+  onUiTheme: (theme: UiTheme) => void;
   onClose: () => void;
   onBackup: () => void;
   onAccount: () => void;
   onDeleteAccount: () => void;
   rentalsEnabled: boolean;
   onRentals: (enabled: boolean) => void;
+  achievementsEnabled: boolean;
+  onAchievements: (enabled: boolean) => void;
   standardHours: number;
   yearLabel: string;
   yearWfhDays: number;
@@ -136,14 +149,28 @@ export function MenuDrawer({
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <MenuSection icon={Palette} title="Display">
             <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-fog">Look</p>
+              <Segmented options={LOOKS} value={uiTheme} onChange={onUiTheme} label="Look" />
+            </div>
+            <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-fog">Theme</p>
-              <Segmented options={THEMES} value={theme} onChange={onTheme} label="Theme" />
+              <Segmented
+                options={THEMES}
+                value={uiTheme === "retro" ? "dark" : theme}
+                onChange={onTheme}
+                label="Theme"
+                disabled={uiTheme === "retro" ? ["light", "system"] : []}
+              />
             </div>
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-fog">Text size</p>
               <Segmented options={SCALES} value={textScale} onChange={onTextScale} label="Text size" />
             </div>
-            <p className="text-xs leading-5 text-fog">Theme and text size apply across TaxTrack on this device.</p>
+            <p className="text-xs leading-5 text-fog">
+              {uiTheme === "retro"
+                ? "Look, theme, and text size stay on this device. Retro stays dark. Light and System wait until Default is back."
+                : "Look, theme, and text size apply across DeductaRoo on this device."}
+            </p>
           </MenuSection>
           <MenuSection icon={Clock} title="Standard day">
             <Field label="Hours per work-from-home day" hint="New days start with this. A single day can still be different.">
@@ -276,6 +303,22 @@ export function MenuDrawer({
                 {rentalsEnabled ? "On" : "Off"}
               </span>
             </button>
+            <button
+              type="button"
+              aria-pressed={achievementsEnabled}
+              onClick={() => onAchievements(!achievementsEnabled)}
+              className="flex w-full items-center justify-between rounded-lg border border-line bg-ink/40 px-3 py-2.5 text-left transition hover:border-mint/40"
+            >
+              <span>
+                <span className="block text-sm font-semibold">Achievements</span>
+                <span className="mt-0.5 block text-xs text-fog">
+                  {achievementsEnabled ? "Tracks, streaks, and badges are on." : "Off. The records stay, with plain progress only."}
+                </span>
+              </span>
+              <span className={achievementsEnabled ? "text-xs font-bold uppercase tracking-wider text-mint" : "text-xs font-bold uppercase tracking-wider text-fog"}>
+                {achievementsEnabled ? "On" : "Off"}
+              </span>
+            </button>
           </MenuSection>
           <button
             type="button"
@@ -318,7 +361,7 @@ export function MenuDrawer({
           >
             <span>
               <span className="block text-sm font-semibold">Help and disclaimers</span>
-              <span className="mt-0.5 block text-xs text-fog">How to use TaxTrack, and what it does not do</span>
+              <span className="mt-0.5 block text-xs text-fog">How to use DeductaRoo, and what it does not do</span>
             </span>
             <span className="text-mint" aria-hidden>
               ›
@@ -404,26 +447,30 @@ function Segmented<T extends string>({
   value,
   onChange,
   label,
+  disabled = [],
 }: {
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   label: string;
+  disabled?: readonly T[];
 }) {
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="group" aria-label={label}>
       {options.map((option) => {
         const selected = option.value === value;
+        const blocked = disabled.includes(option.value);
         return (
           <button
             key={option.value}
             type="button"
             aria-pressed={selected}
+            disabled={blocked}
             onClick={() => onChange(option.value)}
             className={
               selected
-                ? "rounded-lg border border-mint/60 bg-mint/10 px-2 py-2 text-xs font-semibold text-mint"
-                : "rounded-lg border border-line px-2 py-2 text-xs font-semibold text-fog transition hover:border-paper/20 hover:text-paper"
+                ? "rounded-lg border border-mint/60 bg-mint/10 px-2 py-2 text-xs font-semibold text-mint disabled:opacity-60"
+                : "rounded-lg border border-line px-2 py-2 text-xs font-semibold text-fog transition hover:border-paper/20 hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
             }
           >
             {option.label}

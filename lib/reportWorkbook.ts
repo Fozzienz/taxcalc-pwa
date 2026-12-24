@@ -35,17 +35,17 @@ export function buildTaxTrackWorkbook(
   const report = buildYearReport(year, data, prepared, options);
   const wb = XLSX.utils.book_new();
   wb.Props = {
-    Title: `TaxTrack ${report.yearLabel}`,
-    Author: "TaxTrack",
+    Title: `DeductaRoo ${report.yearLabel}`,
+    Author: "DeductaRoo",
     Subject: "Income year record",
     CreatedDate: prepared,
   };
 
   const wfhEnter = report.summaryRows.find((row) => row.item === "Working from home")?.enterDollars ?? 0;
   const summaryRows: (string | number)[][] = [
-    ["=== TAXTRACK ==="],
+    ["=== DEDUCTAROO ==="],
     ["=== EOFY SUMMARY ==="],
-    ["Product", "TaxTrack"],
+    ["Product", "DeductaRoo"],
     ["Income year", report.yearLabel],
     ["Period", report.period],
     ["Prepared", report.prepared],
@@ -67,7 +67,7 @@ export function buildTaxTrackWorkbook(
   XLSX.utils.book_append_sheet(wb, sheet(summaryRows, [42, 88]), "Summary");
 
   const monthly: (string | number)[][] = [
-    ["=== TAXTRACK ==="],
+    ["=== DEDUCTAROO ==="],
     ["=== WFH MONTHLY ==="],
     ["Month", "WFH days", "WFH hours", report.wfhMethodLabel === "Actual costs" ? "Claim" : "Exact amount"],
     ...report.monthRows.map((row) => [row.month, row.days, row.hours, row.exactLabel || "See the bills"]),
@@ -78,7 +78,7 @@ export function buildTaxTrackWorkbook(
   XLSX.utils.book_append_sheet(wb, sheet(monthly, [18, 14, 14, 24]), "WFH Monthly");
 
   const daily: (string | number)[][] = [
-    ["=== TAXTRACK ==="],
+    ["=== DEDUCTAROO ==="],
     ["=== WFH DAILY LOG ==="],
     ["Date", "Mode", "Hours", report.wfhMethodLabel === "Actual costs" ? "Worked from home" : "Counts toward the fixed rate", "Notes"],
     ...(report.hourRows.length > 0
@@ -88,7 +88,7 @@ export function buildTaxTrackWorkbook(
   XLSX.utils.book_append_sheet(wb, sheet(daily, [16, 22, 12, 32, 48]), "WFH Daily Log");
 
   const expenseRows: (string | number)[][] = [
-    ["=== TAXTRACK ==="],
+    ["=== DEDUCTAROO ==="],
     ["=== EXPENSES ==="],
     ["Date", "Supplier", "Description", "Category", "Full cost (AUD)", "Work use %", "Claim (AUD)", "Receipt", "Notes"],
     ...(report.expenseRows.length > 0
@@ -109,7 +109,7 @@ export function buildTaxTrackWorkbook(
 
   if (report.assetRows) {
     const assetSheet: (string | number)[][] = [
-      ["=== TAXTRACK ==="],
+      ["=== DEDUCTAROO ==="],
       ["=== ASSETS & DEPRECIATION ==="],
       ["Description", "First used", "Cost", "Effective life (years)", "Method", "Work use %", "Days held", "Decline in value (AUD)", "Receipt"],
       ...report.assetRows.map((row) => [row.description, row.purchased, row.costLabel, row.life, row.method, row.workUse, row.daysHeld, row.claimAud, row.receiptStatus]),
@@ -119,7 +119,7 @@ export function buildTaxTrackWorkbook(
 
   if (report.mileageRows.length > 0) {
     const mileage: (string | number)[][] = [
-      ["=== TAXTRACK ==="],
+      ["=== DEDUCTAROO ==="],
       ["=== MILEAGE ==="],
       ["Date", "Purpose", "Vehicle", "Kilometres", "Rate", "Claim (AUD)", "Receipt"],
       ...report.mileageRows.map((row) => [row.date, row.purpose, row.vehicle, formatKilometres(row.kilometres), row.rateLabel, row.claimAud, row.receiptPath || row.receiptStatus]),
@@ -129,7 +129,7 @@ export function buildTaxTrackWorkbook(
 
   if (report.rentalRows) {
     const rentalSheet: (string | number)[][] = [
-      ["=== TAXTRACK ==="],
+      ["=== DEDUCTAROO ==="],
       ["=== RENTAL PROPERTIES ==="],
       ["Date", "Address", "Category", "Description", "Amount (AUD)", "Receipt", "Notes"],
       ...(report.rentalRows.length > 0
@@ -140,7 +140,7 @@ export function buildTaxTrackWorkbook(
   }
 
   const heldRows: (string | number)[][] = [
-    ["=== TAXTRACK ==="],
+    ["=== DEDUCTAROO ==="],
     ["=== NOT IN THE TOTAL ==="],
     ["Item"],
     ...report.exclusions.map((line) => [line]),

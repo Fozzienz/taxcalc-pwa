@@ -73,13 +73,13 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
     try {
       if (mode === "forgot") {
         await sendPasswordReset(email);
-        setNotice("Check your email for the reset link. It opens TaxTrack so you can set a new password with your recovery key.");
+        setNotice("Check your email for the reset link. It opens DeductaRoo so you can set a new password with your recovery key.");
         return;
       }
       if (mode === "signup") {
         const result = await signUpAccount(email, password);
         if (result.confirmEmail) {
-          setNotice("Check your email and confirm the account, then sign in. TaxTrack shows the recovery key on that first sign-in.");
+          setNotice("Check your email and confirm the account, then sign in. DeductaRoo shows the recovery key on that first sign-in.");
           setMode("signin");
           return;
         }
@@ -174,7 +174,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
   if (!supabaseConfigured) {
     return (
       <Modal title="Account" onClose={onClose}>
-        <p className="text-sm leading-6 text-fog">Sync is not set up on this copy of TaxTrack.</p>
+        <p className="text-sm leading-6 text-fog">Sync is not set up on this copy of DeductaRoo.</p>
       </Modal>
     );
   }
@@ -185,7 +185,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         <div className="flex items-start gap-3">
           <KeyRound className="mt-0.5 text-gold" size={18} aria-hidden />
           <p className="text-sm leading-6 text-fog">
-            This key is shown once. TaxTrack does not keep a readable copy. You need it if you reset the password. Store it somewhere you can still open.
+            This key is shown once. DeductaRoo does not keep a readable copy. You need it if you reset the password. Store it somewhere you can still open.
           </p>
         </div>
         <p className="mt-4 break-all rounded-xl border border-line bg-ink px-3 py-3 font-mono text-sm">{recoveryKey}</p>
@@ -344,7 +344,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <p className="mt-4 text-sm leading-6 text-fog">
-        An account is required. TaxTrack encrypts your records on this device before storing them. Signing in on another device opens the same records.
+        An account is required. DeductaRoo encrypts your records on this device before storing them. Signing in on another device opens the same records.
       </p>
       <form
         className="mt-4 grid gap-3"
