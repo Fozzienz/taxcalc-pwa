@@ -27,6 +27,19 @@ html.dark {
   color-scheme: dark;
 }
 
+html[data-theme="retro"] {
+  --ink: #0a0b1a;
+  --panel: #111328;
+  --line: #2a2d55;
+  --mint: #00f0ff;
+  --gold: #ffd166;
+  --rose: #ff2a85;
+  --sky: #39ff14;
+  --fog: #c4b5fd;
+  --paper: #ffffff;
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-ink: var(--ink);
   --color-panel: var(--panel);
@@ -119,6 +132,33 @@ html.dark .brand-logo-dark {
   display: contents;
 }
 
+.brand-logo-retro,
+.theme-logo-retro {
+  display: none;
+}
+
+html[data-theme="retro"] .brand-logo-default,
+html[data-theme="retro"] .theme-logo-default {
+  display: none;
+}
+
+html[data-theme="retro"] .brand-logo-retro {
+  display: inline-flex;
+}
+
+html[data-theme="retro"] .theme-logo-retro {
+  display: block;
+}
+
+html[data-theme="retro"] body {
+  background:
+    linear-gradient(color-mix(in srgb, var(--mint) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--mint) 7%, transparent) 1px, transparent 1px),
+    radial-gradient(900px 420px at 50% -180px, color-mix(in srgb, var(--rose) 18%, transparent), transparent 68%),
+    var(--ink);
+  background-size: 36px 36px, 36px 36px, auto, auto;
+}
+
 .panel {
   border: 1px solid color-mix(in srgb, var(--line) 88%, var(--paper));
   background: color-mix(in srgb, var(--panel) 94%, transparent);
@@ -138,6 +178,12 @@ html.dark main[data-section="calendar"] { --section: #34d399; }
 html.dark main[data-section="expenses"] { --section: #fcd34d; }
 html.dark main[data-section="assets"] { --section: #fda4af; }
 html.dark main[data-section="rentals"] { --section: #c4b5fd; }
+
+html[data-theme="retro"] main[data-section="dashboard"] { --section: #00f0ff; }
+html[data-theme="retro"] main[data-section="calendar"] { --section: #39ff14; }
+html[data-theme="retro"] main[data-section="expenses"] { --section: #ffd166; }
+html[data-theme="retro"] main[data-section="assets"] { --section: #ff2a85; }
+html[data-theme="retro"] main[data-section="rentals"] { --section: #c4b5fd; }
 
 main[data-section] .panel {
   border-color: color-mix(in srgb, var(--section) 50%, var(--line));

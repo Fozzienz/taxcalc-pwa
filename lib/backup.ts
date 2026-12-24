@@ -27,7 +27,7 @@ import { isReceiptFile } from "@/lib/receiptImage";
 import { laundryAmount, type LaundryRecord } from "@/lib/laundry";
 
 export const BACKUP_NOTE =
-  "Private TaxTrack backup. This file is a copy you keep. The app encrypts records on the device before they are stored.";
+  "Private DeductaRoo backup. This file is a copy you keep. The app encrypts records on the device before they are stored.";
 
 export const BACKUP_FILE_LIMIT = 40_000_000;
 
@@ -46,13 +46,22 @@ export interface BackupYear {
   logbook?: CarLogbook;
 }
 
+/** Keeps the year's methods and logbook when receipt files are attached or stored. */
+export function backupYearWithExpenses(year: BackupYear, expenses: BackupExpense[]): BackupYear {
+  return {
+    ...year,
+    expenses,
+    rentalExpenses: year.rentalExpenses ?? [],
+  };
+}
+
 export interface BackupFile {
   app: "taxtrack";
   version: 1;
   exportedAt?: string;
   note?: string;
   activeYear: YearId;
-  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState };
+  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState; gamificationEnabled: boolean };
   properties: RentalProperty[];
   assets: DepreciatingAsset[];
   years: Record<YearId, BackupYear>;
@@ -77,7 +86,7 @@ function push(errors: string[], message: string) {
 function readLaundry(value: unknown, amount: number, label: string, errors: string[]): LaundryRecord | undefined | null {
   if (value === undefined || value === null) return undefined;
   if (!isRecord(value)) {
-    push(errors, `${label} has a laundry count TaxTrack cannot read.`);
+    push(errors, `${label} has a laundry count DeductaRoo cannot read.`);
     return null;
   }
   const workLoads = value.workLoads;
@@ -120,7 +129,7 @@ export function createEmptyState(today = new Date()): AppState {
   return {
     version: 1,
     activeYear: financialYearIdFor(today),
-    settings: { defaultWfhHours: DEFAULT_WFH_HOURS, rentalProperties: false, workDays: [...DEFAULT_WORK_DAYS] },
+    settings: { defaultWfhHours: DEFAULT_WFH_HOURS, rentalProperties: false, workDays: [...DEFAULT_WORK_DAYS], gamificationEnabled: true },
     properties: [],
     assets: [],
     years,
@@ -151,6 +160,7 @@ export function stateToBackup(state: AppState, exportedAt?: string): BackupFile 
       rentalProperties: state.settings.rentalProperties === true,
       workDays: normalWorkDays(state.settings.workDays) ?? [...DEFAULT_WORK_DAYS],
       holidayState: isAustralianState(state.settings.holidayState) ? state.settings.holidayState : "QLD",
+      gamificationEnabled: state.settings.gamificationEnabled !== false,
     },
     properties: [...(state.properties ?? [])].sort((a, b) => a.address.localeCompare(b.address) || a.id.localeCompare(b.id)),
     assets: [...(state.assets ?? [])].sort((a, b) => a.purchased.localeCompare(b.purchased) || a.description.localeCompare(b.description)),
@@ -205,6 +215,7 @@ export function backupToState(file: BackupFile): AppState {
       rentalProperties: file.settings.rentalProperties === true,
       workDays: [...file.settings.workDays],
       holidayState: isAustralianState(file.settings.holidayState) ? file.settings.holidayState : "QLD",
+      gamificationEnabled: file.settings.gamificationEnabled !== false,
     },
     properties: file.properties.map((property) => ({ ...property })),
     assets: (file.assets ?? []).map((asset) => ({ ...asset })),
@@ -214,7 +225,7 @@ export function backupToState(file: BackupFile): AppState {
 
 export function backupFilename(date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `taxtrack-backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}.json`;
+  return `DeductaRoo-Backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}.json`;
 }
 
 export function describeBackup(file: BackupFile): { days: number; expenses: number; exportedAt: string | null } {
@@ -261,6 +272,7 @@ export function mergeBackups(current: BackupFile, incoming: BackupFile): BackupF
       rentalProperties: incoming.settings.rentalProperties === true,
       workDays: [...incoming.settings.workDays],
       holidayState: isAustralianState(incoming.settings.holidayState) ? incoming.settings.holidayState : isAustralianState(current.settings.holidayState) ? current.settings.holidayState : "QLD",
+      gamificationEnabled: incoming.settings.gamificationEnabled !== false,
     },
     properties: [...properties.values()].sort((a, b) => a.address.localeCompare(b.address) || a.id.localeCompare(b.id)),
     assets: [...assets.values()].sort((a, b) => a.purchased.localeCompare(b.purchased) || a.description.localeCompare(b.description)),
@@ -305,7 +317,7 @@ function validateDays(value: unknown, year: FinancialYear, errors: string[]): Da
     }
     const mode = item.mode as WorkMode;
     if (!isValidHours(item.hours) || (mode === "wfh" ? item.hours <= 0 : item.hours !== 0)) {
-      push(errors, `${label} has hours TaxTrack cannot use.`);
+      push(errors, `${label} has hours DeductaRoo cannot use.`);
       return;
     }
     const notes = readBoundedString(item.notes, 500);
@@ -384,7 +396,7 @@ function validateExpenses(value: unknown, year: FinancialYear, errors: string[])
       return;
     }
     if (typeof item.dgrConfirmed !== "boolean" || typeof item.isEquipment !== "boolean") {
-      push(errors, `${label} has a confirmation field TaxTrack cannot read.`);
+      push(errors, `${label} has a confirmation field DeductaRoo cannot read.`);
       return;
     }
     const workUsePercent = item.workUsePercent;
@@ -407,7 +419,7 @@ function validateExpenses(value: unknown, year: FinancialYear, errors: string[])
     }
     const carRecord = item.carRecord === undefined ? undefined : item.carRecord === "trip" || item.carRecord === "cost" ? item.carRecord : null;
     if (carRecord === null) {
-      push(errors, `${label} has a car record TaxTrack cannot read.`);
+      push(errors, `${label} has a car record DeductaRoo cannot read.`);
       return;
     }
     if (item.category === "car" && carRecord !== "cost" && kilometres === null) {
@@ -472,7 +484,7 @@ function validateExpenses(value: unknown, year: FinancialYear, errors: string[])
     let receiptId: string | null = null;
     if (item.receiptId !== undefined && item.receiptId !== null) {
       if (typeof item.receiptId !== "string" || item.receiptId.length > 80 || !/^[\w.-]+$/.test(item.receiptId)) {
-        push(errors, `${label} has a receipt id TaxTrack cannot use.`);
+        push(errors, `${label} has a receipt id DeductaRoo cannot use.`);
         return;
       }
       receiptId = item.receiptId;
@@ -682,7 +694,7 @@ function validateAssets(value: unknown, errors: string[]): DepreciatingAsset[] {
     }
     const method: DepreciationMethod = item.method;
     if (item.logbookCar !== undefined && typeof item.logbookCar !== "boolean") {
-      push(errors, `${label} has a car flag TaxTrack cannot read.`);
+      push(errors, `${label} has a car flag DeductaRoo cannot read.`);
       return;
     }
     assets.push({
@@ -703,7 +715,7 @@ function validateAssets(value: unknown, errors: string[]): DepreciatingAsset[] {
 function validateLogbook(value: unknown, year: FinancialYear, errors: string[]): CarLogbook | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value)) {
-    push(errors, `${year.label} has a logbook TaxTrack cannot read.`);
+    push(errors, `${year.label} has a logbook DeductaRoo cannot read.`);
     return undefined;
   }
   const started = value.started;
@@ -731,8 +743,8 @@ function validateLogbook(value: unknown, year: FinancialYear, errors: string[]):
 export function validateBackup(value: unknown): ValidationResult {
   const errors: string[] = [];
   if (!isRecord(value)) return { ok: false, errors: ["The file must be a JSON object."] };
-  if (value.app !== "taxtrack" && value.app !== "daybook") push(errors, "This is not a TaxTrack backup. The app name does not match.");
-  if (value.version !== 1) push(errors, "This backup version is not supported. TaxTrack can read version 1 only.");
+  if (value.app !== "taxtrack" && value.app !== "daybook") push(errors, "This is not a DeductaRoo backup. The app name does not match.");
+  if (value.version !== 1) push(errors, "This backup version is not supported. DeductaRoo can read version 1 only.");
   if (value.exportedAt !== undefined && (typeof value.exportedAt !== "string" || value.exportedAt.length > 40)) {
     push(errors, "The export timestamp is not readable.");
   }
@@ -768,6 +780,11 @@ export function validateBackup(value: unknown): ValidationResult {
     if (!isAustralianState(value.settings.holidayState)) push(errors, "Choose a state or territory for public holidays.");
     else holidayState = value.settings.holidayState;
   }
+  let gamificationEnabled = true;
+  if (isRecord(value.settings) && value.settings.gamificationEnabled !== undefined) {
+    if (typeof value.settings.gamificationEnabled !== "boolean") push(errors, "The achievements switch must be on or off.");
+    else gamificationEnabled = value.settings.gamificationEnabled;
+  }
 
   const properties = validateProperties(value.properties, errors);
   const assets = validateAssets(value.assets, errors);
@@ -778,7 +795,7 @@ export function validateBackup(value: unknown): ValidationResult {
     return { ok: false, errors };
   }
   for (const key of Object.keys(value.years)) {
-    if (!isYearId(key)) push(errors, `Unsupported income year "${key}". TaxTrack reads 2025-26, 2026-27, and 2027-28.`);
+    if (!isYearId(key)) push(errors, `Unsupported income year "${key}". DeductaRoo reads 2025-26, 2026-27, and 2027-28.`);
   }
 
   const years = {} as BackupFile["years"];
@@ -822,7 +839,7 @@ export function validateBackup(value: unknown): ValidationResult {
       version: 1,
       ...(typeof value.exportedAt === "string" ? { exportedAt: value.exportedAt } : {}),
       activeYear,
-      settings: { defaultWfhHours, rentalProperties, workDays, holidayState },
+      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, gamificationEnabled },
       properties,
       assets,
       years,
@@ -857,7 +874,7 @@ export async function downloadBackup(state: AppState, yearId: YearId = state.act
     receiptPaths: receiptExportPaths(imaged),
   };
   const data = {
-    dayLogs: source.dayLogs,
+    ...source,
     expenses: imaged,
     rentalExpenses: options.rentals ? (source.rentalExpenses ?? []) : [],
   };
@@ -871,8 +888,8 @@ export async function downloadBackup(state: AppState, yearId: YearId = state.act
   excelBytes.set(workbook);
   const filename = backupFilename(prepared).replace(/\.json$/, `-${yearId}.zip`);
   const zipped = backupToZipBytes(file, {
-    [`taxtrack-report-${yearId}.xlsx`]: excelBytes,
-    [`taxtrack-report-${yearId}.pdf`]: pdfBytes,
+    [`DeductaRoo-Report-${yearId}.xlsx`]: excelBytes,
+    [`DeductaRoo-Report-${yearId}.pdf`]: pdfBytes,
   });
   const bytes = new Uint8Array(zipped.byteLength);
   bytes.set(zipped);

@@ -1,5 +1,5 @@
 import { assetTreatment, yearById } from "../lib/ato-rules";
-import { backupFilename, backupToState, mergeBackups, validateBackup } from "../lib/backup";
+import { backupFilename, backupToState, backupYearWithExpenses, mergeBackups, validateBackup } from "../lib/backup";
 import { laundryAmount, laundryBasis } from "../lib/laundry";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { backupFromZipBytes, backupToZipBytes } from "../lib/backupZip";
@@ -8,13 +8,15 @@ import { calendarCells, financialYearIdFor, isUsualWorkDay, isWeekend, monthsOf,
 import { holidayOn } from "../lib/holidays";
 import { deductionCents, portionCents, toCents } from "../lib/money";
 import { buildSummary } from "../lib/summary";
-import { buildCsvReport } from "../lib/report";
+import { buildCsvReport, buildYearReport } from "../lib/report";
 import { buildTaxTrackWorkbook } from "../lib/reportWorkbook";
 import { latestPublishedVersion, parseChangelog, readChangelog } from "../lib/changelog";
+import { parseUiTheme } from "../lib/display";
+import { getThemeAsset, headerLogo, stackedLogo } from "../lib/themeAssets";
 import { summariseRentals } from "../lib/rentals";
 import { depreciationSchedule } from "../lib/depreciation";
 import { summariseCar, summariseLogbook } from "../lib/car";
-import { createUserVaultBundle, decryptJson, encryptJson, rewrapVaultForNewPassword, unlockVaultWithPassword, unlockVaultWithRecoveryKey } from "../lib/crypto/vaultCrypto";
+import { createUserVaultBundle, decryptJson, encryptJson, normalizeRecoveryKey, rewrapVaultForNewPassword, unlockVaultWithPassword, unlockVaultWithRecoveryKey } from "../lib/crypto/vaultCrypto";
 import * as XLSX from "xlsx";
 import type { DepreciatingAsset, Expense, YearData } from "../lib/types";
 
@@ -72,7 +74,7 @@ const july = calendarCells(2025, 6);
 assert(july[0] === null && july[1]?.day === 1, "1 July 2025 is a Tuesday");
 const months = monthsOf("2025-07-01", "2026-06-30");
 assert(months.length === 12 && months[0].month === 6 && months[11].month === 5, "financial year has 12 months");
-assert(backupFilename(new Date(2026, 10, 11, 17, 42)) === "taxtrack-backup-2026-11-11-1742.json", "backup filename");
+assert(backupFilename(new Date(2026, 10, 11, 17, 42)) === "DeductaRoo-Backup-2026-11-11-1742.json", "backup filename");
 
 function expense(partial: Partial<Expense> & Pick<Expense, "id" | "amount" | "category">): Expense {
   return {
@@ -195,7 +197,7 @@ const incoming = validateBackup({
 });
 assert(base.ok && incoming.ok, "fixtures should validate");
 if (base.ok && incoming.ok) {
-  assert(base.data.app === "taxtrack", "older Daybook files are read as TaxTrack");
+  assert(base.data.app === "taxtrack", "older Daybook files are still read");
   const merged = mergeBackups(base.data, incoming.data);
   const days = new Map(merged.years["2025-26"].dayLogs.map((log) => [log.date, log]));
   assert(days.get("2025-07-14")?.mode === "office", "merge updates the same day");
@@ -249,9 +251,9 @@ const jpeg = validateBackup({
 });
 assert(jpeg.ok && jpeg.data.years["2025-26"].expenses[0]?.receiptImage === "data:image/jpeg;base64,abcd", "a compressed JPEG is kept");
 if (jpeg.ok) {
-  const zipped = backupToZipBytes(jpeg.data, { "taxtrack-report-2025-26.xlsx": new Uint8Array([1, 2, 3]), "taxtrack-report-2025-26.pdf": new Uint8Array([4, 5]) });
+  const zipped = backupToZipBytes(jpeg.data, { "DeductaRoo-Report-2025-26.xlsx": new Uint8Array([1, 2, 3]), "DeductaRoo-Report-2025-26.pdf": new Uint8Array([4, 5]) });
   const packed = unzipSync(zipped);
-  assert(packed["taxtrack-report-2025-26.xlsx"]?.length === 3 && packed["taxtrack-report-2025-26.pdf"]?.length === 2, "a year zip carries the excel and pdf");
+  assert(packed["DeductaRoo-Report-2025-26.xlsx"]?.length === 3 && packed["DeductaRoo-Report-2025-26.pdf"]?.length === 2, "a year zip carries the excel and pdf");
   const receiptName = Object.keys(packed).find((name) => name.startsWith("receipts/") && name.endsWith(".jpg"));
   assert(Boolean(receiptName?.includes("2025-08-01") && receiptName.includes("_shot_") && receiptName.includes("12.00")), "a receipt is named with the date, description, and amount");
   const saved = JSON.parse(new TextDecoder().decode(packed["taxtrack.json"] ?? new Uint8Array())) as {
@@ -316,7 +318,7 @@ const reportData: YearData = {
 const reportSummary = buildSummary(reportYear, reportData);
 const csv = buildCsvReport(reportYear, reportData, new Date("2026-11-13T09:00:00+10:00"));
 assert(csv.charCodeAt(0) === 0xfeff, "the spreadsheet starts with a UTF-8 BOM");
-assert(csv.includes("=== TAXTRACK ==="), "the spreadsheet names TaxTrack");
+assert(csv.includes("=== DEDUCTAROO ==="), "the spreadsheet names DeductaRoo");
 assert(csv.includes("=== WFH MONTHLY ===") && csv.includes("=== WFH DAILY LOG ==="), "the hours section uses a banner");
 assert(csv.includes("14/07/2025,Work from home,7.6,Yes,Client work"), "the spreadsheet lists the working-from-home day");
 assert(csv.includes("15/07/2025,Office,8,No"), "an office day is listed and does not count");
@@ -330,10 +332,10 @@ assert(csv.includes("Nothing entered for"), "the spreadsheet names the empty cat
 assert(reportSummary.totalDollars === 85, "7.6 hours and an $80 chair enter as $85");
 const prepared = new Date("2026-11-13T09:00:00+10:00");
 const workbook = XLSX.read(buildTaxTrackWorkbook(reportYear, reportData, prepared));
-assert(workbook.SheetNames.join("|") === "Summary|WFH Monthly|WFH Daily Log|Expenses|Held out", "the workbook has the TaxTrack sheets");
+assert(workbook.SheetNames.join("|") === "Summary|WFH Monthly|WFH Daily Log|Expenses|Held out", "the workbook has the DeductaRoo sheets");
 const summarySheet = XLSX.utils.sheet_to_csv(workbook.Sheets.Summary);
 const expenseSheet = XLSX.utils.sheet_to_csv(workbook.Sheets.Expenses);
-assert(summarySheet.includes("TaxTrack") && summarySheet.includes(String(reportSummary.totalDollars)), "the workbook summary names TaxTrack and matches the total");
+assert(summarySheet.includes("DeductaRoo") && summarySheet.includes(String(reportSummary.totalDollars)), "the workbook summary names DeductaRoo and matches the total");
 assert(summarySheet.includes("Nothing entered"), "the workbook names the empty categories");
 assert(!summarySheet.includes('"Clothing, laundry and dry-cleaning",0'), "the workbook summary leaves out a zero category");
 assert(expenseSheet.includes("Desk chair") && expenseSheet.includes("Monitor"), "the workbook lists both expenses");
@@ -375,6 +377,12 @@ assert(rentalBook.SheetNames.includes("Rentals"), "the workbook has a rentals sh
 const kept = validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26", settings: { defaultWfhHours: 7.6 }, years: { "2025-26": { dayLogs: [], expenses: [] } } });
 assert(kept.ok && kept.data.settings.rentalProperties === false && kept.data.properties.length === 0 && kept.data.settings.workDays.join(",") === "1,2,3,4,5", "an older backup without rentals still opens");
 assert(kept.ok && kept.data.assets.length === 0, "an older backup without assets still opens");
+assert(kept.ok && kept.data.settings.gamificationEnabled === true, "an older backup starts with achievements on");
+assert(!validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26", settings: { defaultWfhHours: 7.6, gamificationEnabled: "yes" }, years: { "2025-26": { dayLogs: [], expenses: [] } } }).ok, "an achievements switch that is not on or off is rejected");
+assert(parseUiTheme(null) === "default" && parseUiTheme("retro") === "retro" && parseUiTheme("neon") === "default", "the look defaults to Default");
+assert(getThemeAsset("retro", "car.svg") === "/assets/retro/car.svg", "a themed file stays under that look");
+assert(headerLogo("default", true) === "/assets/default/logo-mark.svg" && headerLogo("retro", true) === "/assets/retro/logo-synthwave.svg", "the header logo follows the look");
+assert(stackedLogo("retro") === "/assets/retro/logo.svg", "splash and sign-in use the stacked retro logo");
 
 function sampleAsset(overrides: Partial<DepreciatingAsset> = {}): DepreciatingAsset {
   return {
@@ -448,6 +456,67 @@ const logbookOnSummary = buildSummary(reportYear, {
   logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
 });
 assert(logbookOnSummary.totalDollars === 20 && logbookOnSummary.blocks.some((block) => block.id === "car" && block.kicker === "Logbook"), "the summary uses the logbook percentage");
+const actualYear: YearData = {
+  dayLogs: { "2025-07-14": { date: "2025-07-14", mode: "wfh", hours: 7.6, notes: "", receiptMarker: false } },
+  expenses: [expense({ id: "phone-actual", amount: 100, category: "phone", workUsePercent: 40, description: "Phone" })],
+  wfhMethod: "actual",
+};
+const actualSummary = buildSummary(reportYear, actualYear);
+const actualReport = buildYearReport(reportYear, actualYear);
+assert(actualSummary.totalDollars === 40 && actualReport.totalDollars === 40 && actualReport.wfhMethodLabel === "Actual costs", "an actual-costs report matches the summary");
+const actualSheet = XLSX.utils.sheet_to_csv(XLSX.read(buildTaxTrackWorkbook(reportYear, actualYear, prepared)).Sheets.Summary);
+assert(actualSheet.includes("Actual costs") && actualSheet.includes("40"), "the workbook keeps the actual-costs total");
+const logbookYear: YearData = {
+  dayLogs: {},
+  expenses: [
+    expense({ id: "log-trip", amount: 0, category: "car", kilometres: 100, carRecord: "trip" }),
+    expense({ id: "log-fuel", amount: 200, category: "car", carRecord: "cost", carCost: "fuel", description: "Fuel" }),
+  ],
+  carMethod: "logbook",
+  logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
+};
+const logbookReport = buildYearReport(reportYear, logbookYear);
+assert(logbookReport.totalDollars === 20 && logbookReport.mileageRows[0]?.rateLabel === "Logbook", "a logbook report matches the summary");
+const logbookSheet = XLSX.utils.sheet_to_csv(XLSX.read(buildTaxTrackWorkbook(reportYear, logbookYear, prepared)).Sheets.Summary);
+assert(logbookSheet.includes("20"), "the workbook keeps the logbook total");
+const keptYear = backupYearWithExpenses(
+  {
+    dayLogs: [],
+    expenses: [],
+    rentalExpenses: [],
+    wfhMethod: "actual",
+    carMethod: "logbook",
+    logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
+  },
+  [],
+);
+assert(keptYear.wfhMethod === "actual" && keptYear.carMethod === "logbook" && keptYear.logbook?.closingKilometres === 11000, "attaching receipts keeps the year methods");
+const methodZip = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  settings: { defaultWfhHours: 7.6 },
+  years: {
+    "2025-26": {
+      dayLogs: [],
+      expenses: [],
+      wfhMethod: "actual",
+      carMethod: "logbook",
+      logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
+    },
+  },
+});
+assert(methodZip.ok, "a backup can carry the year methods");
+if (methodZip.ok) {
+  const restoredMethods = validateBackup(backupFromZipBytes(backupToZipBytes(methodZip.data)));
+  assert(
+    restoredMethods.ok &&
+      restoredMethods.data.years["2025-26"].wfhMethod === "actual" &&
+      restoredMethods.data.years["2025-26"].carMethod === "logbook" &&
+      restoredMethods.data.years["2025-26"].logbook?.closingKilometres === 11000,
+    "a year zip keeps the working-from-home method, car method, and logbook",
+  );
+}
 const fuelOnCents = buildSummary(reportYear, {
   dayLogs: {},
   expenses: [expense({ id: "fuel-only", amount: 200, category: "car", carRecord: "cost", carCost: "fuel", description: "Fuel" })],
@@ -551,7 +620,7 @@ assert(
 );
 
 checkVault()
-  .then(() => console.log("TaxTrack checks passed"))
+  .then(() => console.log("DeductaRoo checks passed"))
   .catch((error) => {
     console.error(error);
     process.exit(1);
@@ -559,7 +628,8 @@ checkVault()
 
 async function checkVault() {
   const bundle = await createUserVaultBundle("correct horse");
-  assert(/^TAXTRACK(?:-[0-9A-F]{4}){6}$/.test(bundle.recoveryKey), "the recovery key has the TaxTrack shape");
+  assert(/^DEDUCTAROO(?:-[0-9A-F]{4}){6}$/.test(bundle.recoveryKey), "a new recovery key has the DeductaRoo shape");
+  assert(normalizeRecoveryKey(" taxtrack-aaaa-bbbb-cccc-dddd-eeee-ffff ") === "TAXTRACK-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF", "an older recovery key keeps its prefix");
   const encrypted = await encryptJson(bundle.vaultKey, { hours: 7.6 });
   assert(!encrypted.ciphertext.includes("7.6"), "synced text does not contain the hours");
   const passwordKey = await unlockVaultWithPassword("correct horse", bundle.encryptionSalt, bundle.passwordWrappedKey);

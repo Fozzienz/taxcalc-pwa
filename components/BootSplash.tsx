@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { ShieldCheck } from "lucide-react";
 
 const MIN_MS = 1700;
@@ -55,22 +54,17 @@ export function BootSplash({ leaving }: { leaving: boolean }) {
       role="status"
       aria-live="polite"
       aria-busy={leaving ? undefined : true}
-      aria-label="Loading TaxTrack"
+      aria-label="Loading DeductaRoo"
     >
       <div className="taxtrack-splash-glow" aria-hidden />
       <div className="relative flex h-full w-full max-w-lg flex-col items-center justify-between px-6 py-12 sm:py-20">
         <div className="taxtrack-splash-logo flex flex-1 flex-col items-center justify-center">
-          <Image
-            src="/taxtrack-logo-dark.png"
-            alt="TaxTrack"
-            width={1159}
-            height={344}
-            quality={92}
-            priority
-            className="h-16 w-auto sm:h-20"
-          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/default/logo.svg" alt="DeductaRoo" width={696} height={547} className="theme-logo-default h-28 w-auto sm:h-32" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/retro/logo.svg" alt="DeductaRoo" width={768} height={573} className="theme-logo-retro h-28 w-auto sm:h-32" />
           <p className="taxtrack-splash-copy mt-4 text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-[#94a3b8]">
-            Australian tax and EOFY
+            Australian Tax Deduction Log
           </p>
         </div>
 

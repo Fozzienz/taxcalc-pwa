@@ -134,7 +134,7 @@ export function RentalManager({
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Rental properties</h2>
             <p className="mt-1 text-sm leading-6 text-fog">
-              For each address, log the rent you were paid and the expenses you paid in {year.label}. Keep rates, water, land tax, insurance, loan interest, agent fees, body corporate, and repairs. TaxTrack adds the amounts. Decline in value and capital improvements stay with your tax agent.
+              For each address, log the rent you were paid and the expenses you paid in {year.label}. Keep rates, water, land tax, insurance, loan interest, agent fees, body corporate, and repairs. DeductaRoo adds the amounts. Decline in value and capital improvements stay with your tax agent.
             </p>
           </div>
         </div>

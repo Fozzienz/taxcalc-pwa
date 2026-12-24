@@ -118,7 +118,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
   if (splash !== "gone") {
     return (
       <>
-        <DisplayApplier theme={display.theme} textScale={display.textScale} />
+        <DisplayApplier theme={display.theme} textScale={display.textScale} uiTheme={display.uiTheme} />
         <BootSplash leaving={splash === "leave"} />
       </>
     );
@@ -127,7 +127,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
   if (!store.ready || !entered || !summary) {
     return (
       <>
-        <DisplayApplier theme={display.theme} textScale={display.textScale} />
+        <DisplayApplier theme={display.theme} textScale={display.textScale} uiTheme={display.uiTheme} />
         <AuthScreen />
       </>
     );
@@ -143,14 +143,14 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
 
   return (
     <div className="flex min-h-full flex-col">
-      <DisplayApplier theme={display.theme} textScale={display.textScale} />
+      <DisplayApplier theme={display.theme} textScale={display.textScale} uiTheme={display.uiTheme} />
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-mint focus:px-4 focus:py-2 focus:text-ink">
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b border-line/80 bg-ink/80 backdrop-blur-xl">
         <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6">
           <div className="shrink-0">
-            <h1 className="sr-only">Australian Tax and EOFY Calculator</h1>
+            <h1 className="sr-only">DeductaRoo, Australian Tax Deduction Log</h1>
             <BrandLogo className="h-8 w-auto max-w-none sm:h-12" />
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -194,6 +194,9 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             </button>
           </div>
         </div>
+        <p className="mx-auto flex w-full max-w-6xl items-center gap-1.5 px-3 pb-2 text-xs text-fog sm:hidden">
+          <ShieldCheck size={14} /> Independent of the ATO
+        </p>
         <div className="mx-auto hidden w-full max-w-6xl items-center justify-between gap-3 px-6 pb-3 sm:flex">
           <nav className="flex gap-1 rounded-xl border border-line bg-panel/90 p-1 shadow-sm" aria-label="Sections">
             {tabs.map((id) => {
@@ -337,14 +340,18 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
         <MenuDrawer
           theme={display.theme}
           textScale={display.textScale}
+          uiTheme={display.uiTheme}
           onTheme={display.setTheme}
           onTextScale={display.setTextScale}
+          onUiTheme={display.setUiTheme}
           onClose={() => setOverlay({ type: "none" })}
           onBackup={() => setOverlay({ type: "backup" })}
           onAccount={() => setOverlay({ type: "account" })}
           onDeleteAccount={() => setOverlay({ type: "delete" })}
           rentalsEnabled={rentalsOn}
           onRentals={store.setRentalProperties}
+          achievementsEnabled={store.state.settings.gamificationEnabled !== false}
+          onAchievements={store.setGamificationEnabled}
           standardHours={store.state.settings.defaultWfhHours}
           yearLabel={store.year.label}
           yearWfhDays={yearWfhDays}

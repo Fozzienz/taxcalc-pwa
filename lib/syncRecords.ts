@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase/client";
 import { getVaultKey } from "@/lib/vaultSession";
 
 function requireSync(): { userIdReady: Promise<string>; key: CryptoKey } {
-  if (!supabase) throw new Error("This copy of TaxTrack has no sync settings.");
+  if (!supabase) throw new Error("This copy of DeductaRoo has no sync settings.");
   const key = getVaultKey();
   if (!key) throw new Error("Unlock the account before syncing.");
   const userIdReady = supabase.auth.getUser().then(({ data, error }) => {

@@ -4,8 +4,8 @@ import { ChangelogSeen } from "@/components/ChangelogSeen";
 import { latestPublishedVersion, readChangelog } from "@/lib/changelog";
 
 export const metadata: Metadata = {
-  title: "Changelog — TaxTrack",
-  description: "What has shipped in TaxTrack, and what is still in progress.",
+  title: "Changelog",
+  description: "What has shipped in DeductaRoo, and what is still in progress.",
 };
 
 export default function ChangelogPage() {

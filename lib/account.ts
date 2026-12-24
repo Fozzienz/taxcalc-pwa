@@ -15,7 +15,7 @@ export interface VaultProfileKeys {
 }
 
 function client() {
-  if (!supabase) throw new Error("This copy of TaxTrack has no sync settings.");
+  if (!supabase) throw new Error("This copy of DeductaRoo has no sync settings.");
   return supabase;
 }
 

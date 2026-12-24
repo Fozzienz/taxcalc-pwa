@@ -1097,7 +1097,7 @@ export function ExpenseManager({
             <div>
               <p className="font-semibold">Fixed rate</p>
               <p className="mt-1 text-fog">
-                Log the hours you actually worked from home. TaxTrack multiplies those hours by {formatCents(year.wfhCentsPerHour)}, then drops the cents. Ten hours is $7.
+                Log the hours you actually worked from home. DeductaRoo multiplies those hours by {formatCents(year.wfhCentsPerHour)}, then drops the cents. Ten hours is $7.
               </p>
               <p className="mt-2 text-fog">
                 That rate already covers electricity and gas, phone, internet, and stationery. Keep at least one of those bills, and leave the bills out of Expenses. A desk, computer, or other asset is still claimed on its own, under Assets.
@@ -1125,7 +1125,7 @@ export function ExpenseManager({
             <div>
               <p className="font-semibold">Cents per kilometre</p>
               <p className="mt-1 text-fog">
-                Enter the work kilometres. TaxTrack multiplies them by this year’s rate, {formatCents(year.carCentsPerKm)} a kilometre, and stops at 5,000 km for each car. That rate already covers fuel, registration, insurance, servicing, and the car’s decline in value. Do not add those receipts.
+                Enter the work kilometres. DeductaRoo multiplies them by this year’s rate, {formatCents(year.carCentsPerKm)} a kilometre, and stops at 5,000 km for each car. That rate already covers fuel, registration, insurance, servicing, and the car’s decline in value. Do not add those receipts.
               </p>
             </div>
             <div>

@@ -51,14 +51,14 @@ export function ChangelogScreen({ releases }: { releases: ChangelogRelease[] }) 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
       <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-mint">
-        <ArrowLeft size={16} /> Back to TaxTrack
+        <ArrowLeft size={16} /> Back to DeductaRoo
       </Link>
       <div className="mt-4 flex items-start gap-3">
         <ScrollText className="mt-1 text-mint" size={28} />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Changelog</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-fog">
-            What has shipped in TaxTrack. Coming next is the work in progress. A version number is a batch that has been published.
+            What has shipped in DeductaRoo. Coming next is the work in progress. A version number is a batch that has been published.
           </p>
         </div>
       </div>

@@ -2,20 +2,20 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "TaxTrack — Australian Tax & EOFY Calculator",
-    short_name: "TaxTrack",
-    description:
-      "A private Australian end-of-financial-year organiser. Records stay in this browser.",
+    name: "DeductaRoo — Australian Tax Deduction Log",
+    short_name: "DeductaRoo",
+    description: "Private Australian tax deduction log for receipts, working-from-home hours, kilometres, and assets.",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#06131c",
-    theme_color: "#070c18",
+    background_color: "#0A0F1E",
+    theme_color: "#0A0F1E",
     lang: "en-AU",
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-192-maskable.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
