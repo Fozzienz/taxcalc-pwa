@@ -4,9 +4,6 @@ import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/render
 import { PDF_PRINT } from "@/lib/pdfPrintTheme";
 import type { YearReport } from "@/lib/report";
 
-const WORDMARK_WIDTH = 220;
-const WORDMARK_HEIGHT = WORDMARK_WIDTH / (1159 / 344);
-
 const styles = StyleSheet.create({
   page: {
     fontFamily: "Helvetica",
@@ -84,19 +81,15 @@ function Logo({ wordmarkDataUrl, markDataUrl, variant }: { wordmarkDataUrl?: str
   if (variant === "continued") {
     return (
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        {markDataUrl ? <Image src={markDataUrl} style={{ width: 16, height: 16, marginRight: 5 }} /> : null}
-        <Text style={{ fontSize: 11, fontFamily: "Helvetica-Bold", color: PDF_PRINT.text }}>Tax</Text>
-        <Text style={{ fontSize: 11, fontFamily: "Helvetica-Bold", color: PDF_PRINT.accent }}>Track</Text>
+        {markDataUrl ? <Image src={markDataUrl} style={{ width: 18, height: 12, marginRight: 5 }} /> : null}
+        <Text style={{ fontSize: 11, fontFamily: "Helvetica-Bold", color: PDF_PRINT.text }}>DeductaRoo</Text>
       </View>
     );
   }
-  if (wordmarkDataUrl) {
-    return <Image src={wordmarkDataUrl} style={{ width: WORDMARK_WIDTH, height: WORDMARK_HEIGHT }} />;
-  }
   return (
-    <View style={{ flexDirection: "row" }}>
-      <Text style={{ fontSize: 22, fontFamily: "Helvetica-Bold" }}>Tax</Text>
-      <Text style={{ fontSize: 22, fontFamily: "Helvetica-Bold", color: PDF_PRINT.accent }}>Track</Text>
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      {markDataUrl ? <Image src={markDataUrl} style={{ width: 36, height: 24, marginRight: 8 }} /> : null}
+      <Text style={{ fontSize: 22, fontFamily: "Helvetica-Bold", color: PDF_PRINT.text }}>DeductaRoo</Text>
     </View>
   );
 }
@@ -158,7 +151,7 @@ export function TaxTrackReportDocument({
   const disclaimer = report.footnotes[report.footnotes.length - 1] ?? "";
 
   return (
-    <Document title={`TaxTrack ${report.yearLabel}`} author="TaxTrack" subject="Income year record">
+    <Document title={`DeductaRoo ${report.yearLabel}`} author="DeductaRoo" subject="Income year record">
       <Page size="A4" style={styles.page}>
         <View
           fixed

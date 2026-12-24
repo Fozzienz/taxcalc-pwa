@@ -161,7 +161,7 @@ export function AssetManager({
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Depreciating assets</h2>
               <p className="mt-1 text-sm leading-6 text-fog">
-                Laptops, tools, and equipment. Over $300, TaxTrack spreads the purchase price over the effective life. $300 or under, used mainly for work, is an immediate deduction in {year.label} when that is the year you first used it.
+                Laptops, tools, and equipment. Over $300, DeductaRoo spreads the purchase price over the effective life. $300 or under, used mainly for work, is an immediate deduction in {year.label} when that is the year you first used it.
               </p>
             </div>
           </div>

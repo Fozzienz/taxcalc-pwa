@@ -1,12 +1,18 @@
 # Changelog
 
-What’s new in TaxTrack. Plain language only.
+What’s new in DeductaRoo. Plain language only.
 
 ## [Unreleased]
 
 ### Added
 
 - Laundry can be one wash, or loads each week.
+- Menu, Display, can switch the look between Default and Retro.
+- Menu, Features, can turn achievements off.
+
+### Changed
+
+- The app is now DeductaRoo, with the new name, logo, and icons.
 
 ### Fixed
 

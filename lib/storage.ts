@@ -20,7 +20,7 @@ export function loadState(): { state: AppState; notice: string | null } {
       window.localStorage.setItem(CORRUPT_KEY, raw);
       return {
         state: createEmptyState(),
-        notice: "Saved records in this browser could not be read. They were kept aside and TaxTrack started fresh.",
+        notice: "Saved records in this browser could not be read. They were kept aside and DeductaRoo started fresh.",
       };
     }
     const state = backupToState(result.data);
@@ -33,7 +33,7 @@ export function loadState(): { state: AppState; notice: string | null } {
     window.localStorage.setItem(CORRUPT_KEY, raw);
     return {
       state: createEmptyState(),
-      notice: "Saved records in this browser could not be read. They were kept aside and TaxTrack started fresh.",
+      notice: "Saved records in this browser could not be read. They were kept aside and DeductaRoo started fresh.",
     };
   }
 }

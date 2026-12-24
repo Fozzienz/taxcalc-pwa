@@ -19,7 +19,7 @@ export function LegalDocument({
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
       <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-mint transition hover:text-sky">
         <ArrowLeft className="size-4" aria-hidden />
-        Back to TaxTrack
+        Back to DeductaRoo
       </Link>
       <h1 className="mt-6 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-fog">{subtitle}</p>
@@ -40,7 +40,7 @@ export function LegalDocument({
       <div className="mt-10 space-y-8 text-sm leading-relaxed text-fog">{children}</div>
 
       <p className="mt-12 rounded-2xl border border-line bg-panel/80 px-4 py-3 text-[11px] leading-relaxed text-fog">
-        This page explains how TaxTrack works. It is not legal advice, and it is not personal tax advice. If you need advice about your own obligations, ask a lawyer or a registered tax agent.{" "}
+        This page explains how DeductaRoo works. It is not legal advice, and it is not personal tax advice. If you need advice about your own obligations, ask a lawyer or a registered tax agent.{" "}
         <Link href="/privacy" className="font-semibold text-mint hover:underline">
           Privacy
         </Link>

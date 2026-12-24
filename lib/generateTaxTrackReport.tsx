@@ -65,8 +65,8 @@ export async function buildTaxTrackPdfBlob(
   const prepared = new Date();
   const report = buildYearReport(year, data, prepared, options);
   const [wordmarkDataUrl, markDataUrl] = await Promise.all([
-    readDataUrl("/taxtrack-logo-light.png"),
-    readDataUrl("/icons/mark.png"),
+    readDataUrl("/deductaroo-logo.png"),
+    readDataUrl("/deductaroo-mark.png"),
   ]);
   await registerPdfFonts();
   const [{ pdf }, { TaxTrackReportDocument }] = await Promise.all([
@@ -84,7 +84,7 @@ export async function downloadTaxTrackPdf(
   options: ReportOptions = {},
 ): Promise<void> {
   const blob = await buildTaxTrackPdfBlob(year, data, options);
-  saveBlob(`taxtrack-report-${year.id}.pdf`, blob);
+  saveBlob(`DeductaRoo-Report-${year.id}.pdf`, blob);
 }
 
 export async function downloadTaxTrackWorkbook(

@@ -4,7 +4,7 @@ import { ACCOUNT_KEY, PENDING_KEY, STORAGE_KEY } from "@/lib/storage";
 import { stopAccountSync } from "@/hooks/useTaxStore";
 import { signOutAccount } from "@/lib/account";
 
-export const DELETE_ACCOUNT_PHRASE = "DELETE MY TAXTRACK";
+export const DELETE_ACCOUNT_PHRASE = "DELETE MY DEDUCTAROO";
 
 function missingFunction(message: string): boolean {
   const lower = message.toLowerCase();
@@ -13,7 +13,7 @@ function missingFunction(message: string): boolean {
 
 /** Removes the sign-in, the encrypted account records, and the copy on this device. */
 export async function deleteAccountAndData(email: string, password: string): Promise<void> {
-  if (!supabase) throw new Error("This copy of TaxTrack has no account settings.");
+  if (!supabase) throw new Error("This copy of DeductaRoo has no account settings.");
   const { error: passwordError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   if (passwordError) throw new Error("That password is not right. Nothing was deleted.");
 

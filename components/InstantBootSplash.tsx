@@ -16,7 +16,9 @@ export function InstantBootSplash() {
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/taxtrack-logo-dark.png" alt="" width={280} height={83} style={{ width: "min(280px, 72vw)", height: "auto" }} />
+      <img className="theme-logo-default" src="/assets/default/logo.svg" alt="" width={280} height={220} style={{ width: "min(220px, 62vw)", height: "auto" }} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="theme-logo-retro" src="/assets/retro/logo.svg" alt="" width={280} height={209} style={{ width: "min(220px, 62vw)", height: "auto" }} />
     </div>
   );
 }

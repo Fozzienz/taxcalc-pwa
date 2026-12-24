@@ -34,14 +34,14 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Delete account and data" onClose={working ? () => undefined : onClose}>
       <p className="text-sm leading-6 text-fog">
-        This removes the sign-in, the encrypted records stored with the account, the receipt files, and the copy on this device. TaxTrack cannot bring any of it back.
+        This removes the sign-in, the encrypted records stored with the account, the receipt files, and the copy on this device. DeductaRoo cannot bring any of it back.
       </p>
       <p className="mt-3 rounded-lg border border-rose/40 bg-rose/10 px-3 py-2 text-sm text-rose">
         A zip backup is the only copy that would remain, if you already saved one. Signing up again starts empty.
       </p>
       {email ? <p className="mt-3 text-sm text-fog">Account: <span className="text-paper">{email}</span></p> : null}
       <div className="mt-4 space-y-3">
-        <Field label="Type DELETE MY TAXTRACK" hint="Capitals, with the spaces.">
+        <Field label="Type DELETE MY DEDUCTAROO" hint="Capitals, with the spaces.">
           <TextBox
             className="font-mono"
             value={phrase}

@@ -5,9 +5,9 @@ import { receiptExportPaths } from "@/lib/receiptFilename";
 
 const JSON_NAME = "taxtrack.json";
 
-const README = `TaxTrack backup for one income year.
+const README = `DeductaRoo backup for one income year.
 
-taxtrack.json is that year's records.
+taxtrack.json is that year's records. The file keeps that name so an older copy can still read it.
 The Excel workbook and the PDF are the reports for the same year.
 receipts/ holds each photo, PDF, or Word invoice from that year.
 Those filenames match the Receipt column in the Excel report.
@@ -42,7 +42,7 @@ export function backupFromZipBytes(bytes: Uint8Array): unknown {
     throw new Error("That zip could not be opened.");
   }
   const json = files[JSON_NAME];
-  if (!json) throw new Error("That zip does not contain a TaxTrack backup.");
+  if (!json) throw new Error("That zip does not contain a DeductaRoo backup.");
   let parsed: unknown;
   try {
     parsed = JSON.parse(strFromU8(json));

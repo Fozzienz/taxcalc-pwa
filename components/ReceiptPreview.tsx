@@ -57,7 +57,7 @@ export function ReceiptPreview({ src, title, onClose }: { src: string; title: st
             <img src={src} alt={title} className="mx-auto max-h-[78vh] w-full rounded-lg bg-white object-contain" />
           ) : (
             <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center">
-              <p className="text-sm text-fog">Word invoices download to open. TaxTrack does not draw them on the page.</p>
+              <p className="text-sm text-fog">Word invoices download to open. DeductaRoo does not draw them on the page.</p>
               <a href={src} download={receiptDownloadName(src)} className="inline-flex items-center gap-1.5 rounded-xl bg-mint px-4 py-2 text-sm font-semibold text-ink">
                 <Download className="size-4" /> Download {label.toLowerCase()}
               </a>
