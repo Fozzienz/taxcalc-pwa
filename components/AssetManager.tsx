@@ -1,14 +1,24 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Laptop } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type DragEvent } from "react";
+import { ChevronDown, ImagePlus, Laptop } from "lucide-react";
 import type { FinancialYear } from "@/lib/ato-rules";
 import { formatMonth } from "@/lib/dates";
 import { summariseLogbook } from "@/lib/car";
-import { assetYearClaim, depreciationMethodLabel, depreciationSchedule, isImmediateAsset } from "@/lib/depreciation";
+import { assetYearClaim, depreciationMethodLabel, depreciationSchedule, isImmediateAsset, summariseGear } from "@/lib/depreciation";
+import { createId } from "@/lib/id";
 import { formatCents, toCents } from "@/lib/money";
+import { prepareReceipt } from "@/lib/receiptImage";
+import { putReceipt, readCachedReceipt, subscribeReceipts } from "@/lib/receiptStore";
 import type { CarLogbook, CarMethod, DepreciatingAsset, DepreciationMethod, Expense } from "@/lib/types";
+import { DepreciationBar } from "@/components/DepreciationBar";
+import { ReceiptPreview } from "@/components/ReceiptPreview";
+import { ShieldPill } from "@/components/ShieldPill";
 import { buttonClass, cx, Field, inputClass, Modal, Panel, TextBox } from "@/components/ui";
+
+function useReceipt(id: string | null): string | null {
+  return useSyncExternalStore(subscribeReceipts, () => readCachedReceipt(id), () => null);
+}
 
 function todayIso(): string {
   const now = new Date();
@@ -35,6 +45,7 @@ export function AssetManager({
   expenses,
   carMethod,
   logbook,
+  achievementsEnabled,
   onSave,
   onDelete,
 }: {
@@ -43,6 +54,7 @@ export function AssetManager({
   expenses: Expense[];
   carMethod: CarMethod;
   logbook: CarLogbook | undefined;
+  achievementsEnabled: boolean;
   onSave: (asset: DepreciatingAsset) => void;
   onDelete: (id: string) => void;
 }) {
@@ -55,11 +67,25 @@ export function AssetManager({
   const [error, setError] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [openMonths, setOpenMonths] = useState<Set<string> | null>(null);
+  const [equippedId, setEquippedId] = useState<string | null>(null);
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [removeReceipt, setRemoveReceipt] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
+  const storedReceipt = useReceipt(removeReceipt ? null : (draft.receiptId ?? null));
+  const receiptPreview = pendingImage ?? storedReceipt;
   const cost = Number(price);
   const years = Number(life);
   const workUse = Number(usePercent);
+  useEffect(() => {
+    if (!equippedId) return;
+    const timer = window.setTimeout(() => setEquippedId(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [equippedId]);
   const book = carMethod === "logbook" ? summariseLogbook(expenses, logbook, new Date().toISOString().slice(0, 10)) : null;
   const carContext = { applies: carMethod === "logbook", share: book?.ready ? book.share : null };
+  const gear = summariseGear(assets, year.start, carContext);
   const previewAsset: DepreciatingAsset | null =
     draft.description.trim() && Number.isFinite(cost) && cost > 0 && Number.isFinite(years) && years >= 1 && years <= 40 && Number.isInteger(workUse) && workUse >= 1 && workUse <= 100
       ? {
@@ -80,6 +106,8 @@ export function AssetManager({
     setPrice(String(asset.cost));
     setLife(String(asset.effectiveLifeYears));
     setUsePercent(String(asset.workUsePercent));
+    setPendingImage(null);
+    setRemoveReceipt(false);
     setError(null);
     setConfirmDelete(false);
     setEditorOpen(true);
@@ -90,6 +118,24 @@ export function AssetManager({
     setPrice("");
     setLife("4");
     setUsePercent("100");
+    setPendingImage(null);
+    setRemoveReceipt(false);
+    setViewing(null);
+  }
+
+  async function attachReceipt(file: File | undefined) {
+    if (!file) return;
+    setCompressing(true);
+    setError(null);
+    try {
+      const image = await prepareReceipt(file);
+      setPendingImage(image);
+      setRemoveReceipt(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That file could not be attached.");
+    } finally {
+      setCompressing(false);
+    }
   }
 
   function openNew() {
@@ -106,7 +152,7 @@ export function AssetManager({
     setEditorOpen(false);
   }
 
-  function save() {
+  async function save() {
     if (!draft.description.trim()) {
       setSavedNote(null);
       setError("Add a short description.");
@@ -122,13 +168,25 @@ export function AssetManager({
       setError("Check the price, the work use, and the effective life.");
       return;
     }
+    let receiptId = removeReceipt ? null : (draft.receiptId ?? null);
+    if (!removeReceipt && pendingImage) {
+      receiptId = receiptId ?? createId();
+      try {
+        await putReceipt(receiptId, pendingImage);
+      } catch {
+        setError("This browser could not store the receipt file.");
+        return;
+      }
+    }
     const editing = Boolean(draft.id);
     const savedMonth = draft.purchased.slice(0, 7);
+    const id = draft.id || createId();
     const { logbookCar: _flag, ...rest } = previewAsset;
-    onSave(draft.logbookCar ? { ...rest, logbookCar: true } : rest);
+    onSave(draft.logbookCar ? { ...rest, id, logbookCar: true, receiptId } : { ...rest, id, receiptId });
     closeEditor();
     setOpenMonths((current) => new Set([...(current ?? []), savedMonth]));
     setSavedNote(editing ? "Asset updated." : "Asset added.");
+    setEquippedId(!editing && achievementsEnabled ? id : null);
   }
 
   const sorted = [...assets].sort((a, b) => b.purchased.localeCompare(a.purchased) || a.description.localeCompare(b.description));
@@ -170,6 +228,23 @@ export function AssetManager({
           </button>
         </div>
         {savedNote ? <p className="mt-3 text-sm text-mint">{savedNote}</p> : null}
+        {assets.length > 0 ? (
+          <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-fog">Gear value</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{formatCents(gear.gearCents)}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-fog">{year.label} claim</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{formatCents(gear.activeCents)}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-fog">Later years</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{gear.futureSetByLogbook && gear.futureCents === 0 ? "Logbook" : formatCents(gear.futureCents)}</p>
+              {gear.futureSetByLogbook ? <p className="mt-1 text-xs text-fog">A logbook car’s later years are set by the logbook.</p> : null}
+            </div>
+          </div>
+        ) : null}
       </Panel>
       {editorOpen ? (
       <Modal wide title={draft.id ? draft.description.trim() || "Edit asset" : "Add asset"} onClose={closeEditor}>
@@ -220,6 +295,57 @@ export function AssetManager({
         <Field label="Notes">
           <TextBox value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
         </Field>
+        <div
+          className={cx("mt-4 rounded-xl border p-3", dragOver ? "border-dashed border-mint" : "border-line")}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            setDragOver(true);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }}
+          onDragLeave={(event) => {
+            event.preventDefault();
+            setDragOver(false);
+          }}
+          onDrop={(event: DragEvent<HTMLDivElement>) => {
+            event.preventDefault();
+            setDragOver(false);
+            const file = event.dataTransfer.files?.[0];
+            if (file) void attachReceipt(file);
+          }}
+        >
+          <p className="text-sm font-medium">Receipt or invoice</p>
+          <p className="mt-1 text-xs leading-5 text-fog">Drop a photo, PDF, or Word file. It is encrypted with your records before upload, and it travels with a backup.</p>
+          {dragOver ? <p className="mt-2 text-sm text-mint">Drop the file to attach it</p> : null}
+          {receiptPreview ? (
+            <button type="button" className="mt-3 text-left text-sm text-mint underline" onClick={() => setViewing({ src: receiptPreview, title: draft.description.trim() || "Receipt" })}>
+              Open the attached file
+            </button>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <label className={cx(buttonClass.ghost, "cursor-pointer", compressing && "opacity-50")}>
+              <ImagePlus size={16} /> {compressing ? "Preparing file…" : receiptPreview ? "Replace file" : "Attach file"}
+              <input
+                className="sr-only"
+                type="file"
+                accept="image/*,.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                disabled={compressing}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  void attachReceipt(file);
+                }}
+              />
+            </label>
+            {receiptPreview ? (
+              <button type="button" className={buttonClass.ghost} onClick={() => { setPendingImage(null); setRemoveReceipt(true); }}>
+                Remove file
+              </button>
+            ) : null}
+          </div>
+        </div>
         {previewAsset ? (
           <p className="mt-3 text-sm text-fog">
             {previewAsset.logbookCar ? "Logbook car" : depreciationMethodLabel(previewAsset)}
@@ -270,7 +396,7 @@ export function AssetManager({
           <button type="button" className={buttonClass.ghost} onClick={closeEditor}>
             Cancel
           </button>
-          <button type="button" className={buttonClass.primary} onClick={save}>
+          <button type="button" className={buttonClass.primary} onClick={() => void save()} disabled={compressing}>
             Save
           </button>
         </div>
@@ -308,15 +434,28 @@ export function AssetManager({
                       const schedule = depreciationSchedule(asset);
                       const current = assetYearClaim(asset, year.start, carContext);
                       return (
-                        <li key={asset.id} className="border-b border-line last:border-b-0">
-                          <button type="button" className="w-full px-4 py-2.5 text-left" onClick={() => load(asset)}>
-                            <p className="text-sm font-semibold">{asset.description}</p>
+                        <li key={asset.id} className={cx("border-b border-line last:border-b-0", equippedId === asset.id && "deductaroo-gear-equipped")}>
+                          <button type="button" className="w-full px-4 pt-2.5 text-left" onClick={() => load(asset)}>
+                            <span className="flex items-center gap-2">
+                              <p className="text-sm font-semibold">{asset.description}</p>
+                              {equippedId === asset.id ? (
+                                <span className="rounded-full border border-mint/40 bg-mint/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-mint">
+                                  Gear equipped
+                                </span>
+                              ) : null}
+                              {achievementsEnabled && assetYearClaim(asset, year.start, carContext) > 0 ? (
+                                <ShieldPill shielded={Boolean(asset.receiptId)} />
+                              ) : null}
+                            </span>
                             <p className="mt-0.5 text-xs text-fog">
                               {asset.purchased.split("-").reverse().join("/")} · {formatCents(toCents(asset.cost))} · {depreciationMethodLabel(asset)}
                               {isImmediateAsset(asset.cost, asset.workUsePercent) ? "" : ` · ${asset.effectiveLifeYears}y`}
                               {schedule.some((row) => row.start === year.start) ? ` · ${year.label} ${formatCents(current)}` : ""}
                             </p>
                           </button>
+                          <div className="px-4 pb-2.5">
+                            <DepreciationBar asset={asset} yearStart={year.start} car={carContext} achievementsEnabled={achievementsEnabled} />
+                          </div>
                         </li>
                       );
                     })}
@@ -327,6 +466,7 @@ export function AssetManager({
           })
         )}
       </div>
+      {viewing ? <ReceiptPreview src={viewing.src} title={viewing.title} onClose={() => setViewing(null)} /> : null}
     </div>
   );
 }

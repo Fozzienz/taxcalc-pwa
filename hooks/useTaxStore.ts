@@ -9,7 +9,7 @@ import { clearReceipts, deleteReceipt } from "@/lib/receiptStore";
 import { pullAccount, uploadDevice } from "@/lib/syncRecords";
 import { ACCOUNT_KEY, loadState, PENDING_KEY, saveState, STORAGE_KEY } from "@/lib/storage";
 import type { AustralianState } from "@/lib/holidays";
-import type { AppState, CarLogbook, CarMethod, DayLog, DepreciatingAsset, Expense, RentalExpense, WfhMethod, YearId } from "@/lib/types";
+import type { AppState, CarLogbook, CarMethod, DayLog, DepreciatingAsset, Expense, RentalExpense, TripPreset, WfhMethod, YearId } from "@/lib/types";
 
 interface Snapshot {
   state: AppState;
@@ -310,6 +310,21 @@ function createApi(snapshot: Snapshot) {
     setGamificationEnabled(enabled: boolean) {
       update((current) => ({ ...current, settings: { ...current.settings, gamificationEnabled: enabled } }));
     },
+    setTripPresets(presets: TripPreset[]) {
+      update((current) => ({ ...current, settings: { ...current.settings, tripPresets: presets } }));
+    },
+    setWfhMonthlyGoal(yearId: YearId, hours: number | null) {
+      update((current) =>
+        withYear(current, yearId, (year) => {
+          if (hours == null) {
+            const next = { ...year };
+            delete next.wfhMonthlyGoalHours;
+            return next;
+          }
+          return { ...year, wfhMonthlyGoalHours: hours };
+        }),
+      );
+    },
     setHolidayState(state: AustralianState) {
       update((current) => ({ ...current, settings: { ...current.settings, holidayState: state } }));
     },
@@ -362,16 +377,25 @@ function createApi(snapshot: Snapshot) {
     },
     saveAsset(asset: DepreciatingAsset) {
       update((current) => {
-        const next = { ...asset, id: asset.id || createId(), notes: asset.notes ?? "", description: asset.description.trim() };
+        const next = { ...asset, id: asset.id || createId(), notes: asset.notes ?? "", description: asset.description.trim(), receiptId: asset.receiptId ?? null };
         const assets = [...(current.assets ?? [])];
         const index = assets.findIndex((item) => item.id === next.id);
+        const previous = index >= 0 ? assets[index] : undefined;
+        if (previous?.receiptId && previous.receiptId !== next.receiptId) void deleteReceipt(previous.receiptId);
         if (index >= 0) assets[index] = next;
         else assets.push(next);
         return { ...current, assets };
       });
     },
     deleteAsset(id: string) {
-      update((current) => ({ ...current, assets: (current.assets ?? []).filter((asset) => asset.id !== id) }));
+      update((current) => {
+        const previous = (current.assets ?? []).find((asset) => asset.id === id);
+        if (previous?.receiptId) void deleteReceipt(previous.receiptId);
+        return { ...current, assets: (current.assets ?? []).filter((asset) => asset.id !== id) };
+      });
+    },
+    markBackupDownloaded(yearId: YearId, date: string) {
+      update((current) => withYear(current, yearId, (year) => ({ ...year, backupDownloadedOn: date })));
     },
   };
 }

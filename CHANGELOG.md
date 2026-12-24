@@ -4,6 +4,28 @@ What’s new in DeductaRoo. Plain language only.
 
 ## [Unreleased]
 
+### Added
+
+- Expenses shows the kilometres and the claim for one car.
+- A saved trip can be logged for today, with Undo.
+- The hours diary shows a weekly working-from-home streak.
+- A monthly hours goal can be set, and stays off until then.
+- Assets shows the gear value, this year's claim, and later years.
+- Expenses and assets can show whether a needed receipt is attached.
+- The summary shows audit readiness for the selected income year.
+- Menu, Features, can open this year's badges.
+- A new badge fills the middle of the screen until it is clicked.
+- Working-from-home badges count the hours on the calendar.
+
+### Changed
+
+- A logbook year shows kilometres and logbook progress, without the 5,000 km cap.
+
+### Fixed
+
+- The car on the kilometre track follows the kilometres logged.
+- The year zip readme no longer names the old records file.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

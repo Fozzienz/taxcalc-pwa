@@ -8,7 +8,11 @@ import { carClaims, carCostLabel, CAR_COSTS, formatKilometres, isCarCost, isCarT
 import { defaultEntryDate, formatMonth, isRealIsoDate, isWithin } from "@/lib/dates";
 import { createId } from "@/lib/id";
 import { prepareReceipt, receiptKind, receiptLabel } from "@/lib/receiptImage";
+import { MileageHero } from "@/components/MileageHero";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
+import { ShieldPill } from "@/components/ShieldPill";
+import { auditReadiness, expenseNeedsReceipt } from "@/lib/achievements";
+import { expenseClaimCents } from "@/lib/calculations";
 import { putReceipt, readCachedReceipt, subscribeReceipts } from "@/lib/receiptStore";
 import { laundryAmount, laundryBasis, parseLoadCount, parseWeekCount, type LaundryRecord } from "@/lib/laundry";
 import { formatCents, formatMoney, portionCents, toCents } from "@/lib/money";
@@ -21,13 +25,16 @@ import {
   type CarCostKind,
   type CarLogbook,
   type CarMethod,
+  type DepreciatingAsset,
   type Expense,
   type ExpenseCategory,
   type PaymentMethod,
   type TaxAffair,
+  type TripPreset,
   type TripPurpose,
   type WfhMethod,
 } from "@/lib/types";
+import type { UiTheme } from "@/lib/display";
 import { buttonClass, cx, Field, inputClass, Modal, Panel, TextBox } from "@/components/ui";
 
 interface FormState {
@@ -143,8 +150,13 @@ export function ExpenseManager({
   onLogbook,
   onWfhMethod,
   expenses,
+  assets,
   draftDate,
   editingId,
+  achievementsEnabled,
+  uiTheme,
+  tripPresets,
+  onTripPresets,
   onSave,
   onDelete,
   onDismiss,
@@ -157,8 +169,13 @@ export function ExpenseManager({
   onLogbook: (logbook: CarLogbook) => void;
   onWfhMethod: (method: WfhMethod) => void;
   expenses: Expense[];
+  assets: readonly DepreciatingAsset[];
   draftDate: string | null;
   editingId: string | null;
+  achievementsEnabled: boolean;
+  uiTheme: UiTheme;
+  tripPresets: readonly TripPreset[];
+  onTripPresets: (presets: TripPreset[]) => void;
   onSave: (expense: Expense) => void;
   onDelete: (id: string) => void;
   onDismiss?: () => void;
@@ -463,6 +480,12 @@ export function ExpenseManager({
   const today = new Date().toISOString().slice(0, 10);
   const tripClaims =
     carMethod === "logbook" ? logbookCostClaims(expenses, summariseLogbook(expenses, logbook, today)) : carClaims(expenses, year.carCentsPerKm);
+  const audit = auditReadiness({
+    year,
+    data: { dayLogs: {}, expenses, wfhMethod, carMethod, logbook },
+    assets,
+    asOf: today,
+  });
   const logbookSummary = carMethod === "logbook" ? summariseLogbook(expenses, logbook, today) : null;
   const previousTrips = [...expenses]
     .filter((expense) => isCarTrip(expense) && expense.id !== form.id && (expense.kilometres ?? 0) > 0)
@@ -535,6 +558,11 @@ export function ExpenseManager({
               <p className="mt-1 text-sm leading-6 text-fog">
                 Card payments, cash expenses, and work kilometres for {year.label}. A tool over $300 stays out of this total. Add it under Assets for the yearly decline in value.
               </p>
+              {achievementsEnabled ? (
+                <p className="mt-2 text-sm text-fog">
+                  Audit readiness {audit.percent}% · {audit.shielded} of {audit.needed} claimed items that need a receipt have one.
+                </p>
+              ) : null}
             </div>
           </div>
           <button type="button" className={cx(buttonClass.primary, "shrink-0")} onClick={openNew}>
@@ -654,6 +682,18 @@ export function ExpenseManager({
         ) : null}
         {savedNote ? <p className="mt-3 text-sm text-mint">{savedNote}</p> : null}
       </Panel>
+      <MileageHero
+        year={year}
+        expenses={expenses}
+        carMethod={carMethod}
+        logbook={logbook}
+        achievementsEnabled={achievementsEnabled}
+        uiTheme={uiTheme}
+        presets={tripPresets}
+        onPresets={onTripPresets}
+        onSave={onSave}
+        onDelete={onDelete}
+      />
       {editorOpen ? (
       <Modal wide title={editorTitle} onClose={closeEditor}>
         <form onSubmit={save} autoComplete="off">
@@ -813,7 +853,33 @@ export function ExpenseManager({
               </Field>
             </div>
           ) : null}
-          {form.category === "car" && carMethod === "logbook" && form.carRecord !== "cost" && previousTrips.length > 0 ? (
+          {form.category === "car" && form.carRecord !== "cost" && tripPresets.length > 0 ? (
+            <div className="mt-3">
+              <p className="text-sm font-semibold">Quick trips</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {tripPresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={cx(buttonClass.ghost, "min-h-10")}
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        description: preset.label,
+                        kilometres: String(preset.kilometres),
+                        vehicle: preset.vehicle,
+                        tripPurpose: preset.purpose,
+                        tripTimes: "1",
+                      })
+                    }
+                  >
+                    {preset.label} · {preset.kilometres} km
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {form.category === "car" && form.carRecord !== "cost" && previousTrips.length > 0 ? (
             <div className="mt-3">
               <Field label="Use a trip again">
                 <select
@@ -1072,7 +1138,12 @@ export function ExpenseManager({
                       return (
                         <li key={expense.id} className="border-b border-line last:border-b-0">
                           <button type="button" className="w-full px-4 py-2.5 text-left" onClick={() => openExpense(expense)}>
-                            <p className="text-sm font-semibold">{expense.description}</p>
+                            <span className="flex items-center gap-2">
+                              <p className="text-sm font-semibold">{expense.description}</p>
+                              {achievementsEnabled && expenseNeedsReceipt(expense, expenseClaimCents(expense, tripClaims, wfhMethod), wfhMethod, carMethod) ? (
+                                <ShieldPill shielded={Boolean(expense.receiptId)} />
+                              ) : null}
+                            </span>
                             <p className="mt-0.5 text-xs text-fog">
                               {expense.category === "car"
                                 ? carLine(expense, claimCents, carMethod)

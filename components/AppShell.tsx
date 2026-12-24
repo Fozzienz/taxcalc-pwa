@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { DISCLAIMER } from "@/lib/ato-rules";
 import { visibleFinancialYears, workDaysOrDefault } from "@/lib/dates";
 import { isAustralianState } from "@/lib/holidays";
+import { auditReadiness, BADGES, evaluateBadges } from "@/lib/achievements";
 import { buildSummary } from "@/lib/summary";
 import { useDisplay } from "@/hooks/useDisplay";
 import { startAccountSync, stopAccountSync, useTaxStore } from "@/hooks/useTaxStore";
 import type { YearId } from "@/lib/types";
+import { AchievementToast } from "@/components/AchievementToast";
+import { AchievementsDrawer } from "@/components/AchievementsDrawer";
 import { AccountModal } from "@/components/AccountModal";
 import { DeleteAccountModal } from "@/components/DeleteAccountModal";
 import { AuthScreen } from "@/components/AuthScreen";
@@ -32,7 +35,7 @@ import { signOutAccount } from "@/lib/account";
 import { getVaultKey, markPasswordRecovery, passwordRecoveryPending, recoveryHoldActive, setVaultKey, subscribeVault } from "@/lib/vaultSession";
 
 type Tab = SectionId;
-type Overlay = { type: "none" } | { type: "backup" } | { type: "menu" } | { type: "account" } | { type: "delete" } | { type: "day"; date: string };
+type Overlay = { type: "none" } | { type: "backup" } | { type: "menu" } | { type: "account" } | { type: "delete" } | { type: "achievements" } | { type: "day"; date: string };
 
 const BASE_TABS: Tab[] = ["dashboard", "calendar", "expenses", "assets"];
 
@@ -48,6 +51,12 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
   const [authReady, setAuthReady] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [held, setHeld] = useState(false);
+  const [toastBadges, setToastBadges] = useState<Array<{ id: string; label: string; file: string }> | null>(null);
+  const [asOf, setAsOf] = useState<string | null>(null);
+  const seenBadges = useRef<{ year: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    setAsOf(new Date().toISOString().slice(0, 10));
+  }, []);
 
   const summary = useMemo(() => {
     if (!store.ready) return null;
@@ -62,6 +71,36 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
   const yearWfhDays = store.ready ? Object.values(store.yearData.dayLogs).filter((log) => log.mode === "wfh").length : 0;
   const workDays = workDaysOrDefault(store.ready ? store.state.settings.workDays : undefined);
   const holidayState = store.ready && isAustralianState(store.state.settings.holidayState) ? store.state.settings.holidayState : "QLD";
+  const achievementsOn = store.ready && store.state.settings.gamificationEnabled !== false;
+  const badges = useMemo(() => {
+    if (!store.ready) return [];
+    return evaluateBadges({ year: store.year, data: store.yearData, assets: store.state.assets ?? [], asOf: asOf ?? store.year.end });
+  }, [store, asOf]);
+  const audit = useMemo(() => {
+    if (!store.ready) return { needed: 0, shielded: 0, percent: 100 };
+    return auditReadiness({ year: store.year, data: store.yearData, assets: store.state.assets ?? [], asOf: asOf ?? store.year.end });
+  }, [store, asOf]);
+  const yearId = store.ready ? store.year.id : "";
+  const unlockedKey = badges.filter((badge) => badge.unlocked).map((badge) => badge.id).join(",");
+  useEffect(() => {
+    if (!store.ready || !achievementsOn || !asOf) {
+      seenBadges.current = null;
+      setToastBadges(null);
+      return;
+    }
+    const unlockedIds = unlockedKey ? unlockedKey.split(",") : [];
+    if (!seenBadges.current || seenBadges.current.year !== yearId) {
+      seenBadges.current = { year: yearId, ids: new Set(unlockedIds) };
+      return;
+    }
+    const fresh = unlockedIds.flatMap((id) => {
+      if (seenBadges.current?.ids.has(id)) return [];
+      const badge = BADGES.find((item) => item.id === id);
+      return badge ? [{ id: badge.id, label: badge.label, file: badge.file }] : [];
+    });
+    for (const id of unlockedIds) seenBadges.current.ids.add(id);
+    if (fresh.length > 0) setToastBadges(fresh);
+  }, [achievementsOn, asOf, store.ready, unlockedKey, yearId]);
   useEffect(() => {
     if (!rentalsOn && tab === "rentals") setTab("dashboard");
   }, [rentalsOn, tab]);
@@ -244,6 +283,9 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             summary={summary}
             logs={Object.values(logs)}
             expenses={expenses}
+            achievementsEnabled={achievementsOn}
+            auditPercent={audit.percent}
+            auditDetail={audit.needed === 0 ? "Nothing claimed yet needs a receipt." : `${audit.shielded} of ${audit.needed} claimed items that need a receipt have one.`}
             onOpenDay={(date) => setOverlay({ type: "day", date })}
             onEditExpense={(id) => {
               setDraftDate(null);
@@ -255,7 +297,21 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
           />
         ) : null}
         {tab === "calendar" ? (
-          <CalendarView year={store.year} logs={logs} expenses={expenses} wfhMethod={wfhMethod} workDays={workDays} holidayState={holidayState} onOpenDay={(date) => setOverlay({ type: "day", date })} />
+          <CalendarView
+            year={store.year}
+            logs={logs}
+            streakLogs={Object.values(store.state.years).flatMap((item) => Object.values(item.dayLogs))}
+            expenses={expenses}
+            wfhMethod={wfhMethod}
+            carMethod={store.yearData.carMethod === "logbook" ? "logbook" : "cents"}
+            logbook={store.yearData.logbook}
+            workDays={workDays}
+            holidayState={holidayState}
+            achievementsEnabled={store.state.settings.gamificationEnabled !== false}
+            monthlyGoalHours={store.yearData.wfhMonthlyGoalHours}
+            onMonthlyGoal={(hours) => store.setWfhMonthlyGoal(store.year.id, hours)}
+            onOpenDay={(date) => setOverlay({ type: "day", date })}
+          />
         ) : null}
         {tab === "expenses" ? (
           <ExpenseManager
@@ -263,6 +319,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             year={store.year}
             wfhMethod={wfhMethod}
             expenses={expenses}
+            assets={store.state.assets ?? []}
             draftDate={draftDate}
             editingId={editingId}
             carMethod={store.yearData.carMethod === "logbook" ? "logbook" : "cents"}
@@ -270,6 +327,10 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             onCarMethod={(method) => store.setCarMethod(store.year.id, method)}
             onLogbook={(logbook) => store.setCarLogbook(store.year.id, logbook)}
             onWfhMethod={(method) => store.setWfhMethod(store.year.id, method)}
+            achievementsEnabled={store.state.settings.gamificationEnabled !== false}
+            uiTheme={display.uiTheme}
+            tripPresets={store.state.settings.tripPresets ?? []}
+            onTripPresets={store.setTripPresets}
             onSave={(expense) => store.saveExpense(store.year.id, expense)}
             onDelete={(id) => store.deleteExpense(store.year.id, id)}
             onDismiss={() => {
@@ -285,6 +346,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             expenses={expenses}
             carMethod={store.yearData.carMethod === "logbook" ? "logbook" : "cents"}
             logbook={store.yearData.logbook}
+            achievementsEnabled={store.state.settings.gamificationEnabled !== false}
             onSave={store.saveAsset}
             onDelete={store.deleteAsset}
           />
@@ -352,6 +414,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
           onRentals={store.setRentalProperties}
           achievementsEnabled={store.state.settings.gamificationEnabled !== false}
           onAchievements={store.setGamificationEnabled}
+          onOpenAchievements={() => setOverlay({ type: "achievements" })}
           standardHours={store.state.settings.defaultWfhHours}
           yearLabel={store.year.label}
           yearWfhDays={yearWfhDays}
@@ -376,8 +439,13 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             setOverlay({ type: "none" });
           }}
           onDismissNotice={store.dismissNotice}
+          onDownloaded={(yearId) => store.markBackupDownloaded(yearId, new Date().toISOString().slice(0, 10))}
         />
       ) : null}
+      {overlay.type === "achievements" && achievementsOn ? (
+        <AchievementsDrawer badges={badges} uiTheme={display.uiTheme} yearLabel={store.year.label} onClose={() => setOverlay({ type: "none" })} />
+      ) : null}
+      {toastBadges && achievementsOn ? <AchievementToast badges={toastBadges} uiTheme={display.uiTheme} onDone={() => setToastBadges(null)} /> : null}
       {overlay.type === "day" ? (
         <DayLogModal
           key={overlay.date}

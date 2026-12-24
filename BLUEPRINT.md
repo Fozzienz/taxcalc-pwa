@@ -16,12 +16,12 @@ What is in the app, and what is waiting. This is a working list, not a promise o
 
 ## Later
 
-- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Section 1 and Section 2 are in the working copy. Mileage, working from home, assets, and badges are still waiting.
+- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are in the working copy. Privacy and export checks are still waiting.
 - A public marketing site, after the app has both looks. The plan is Phase 9. Decided: `/` is the marketing home, `/app` is the signed-in app, and there is no pricing page until the domain is owned. Payments later with Stripe.
 
 ## DeductaRoo plan
 
-Status: decisions recorded 24 December 2026. The export fix is in pull request 11, still open. Section 1 and Section 2 are on `feat/deductaroo-rebrand`, branched from that fix.
+Status: decisions recorded 24 December 2026. Sections 1 and 2, and the 0.9.0 export names, are on production. Sections 3 to 6 are on `feat/mileage-and-wfh`.
 
 Each section is its own branch and pull request, in order, with an entry under Unreleased in `CHANGELOG.md`. Historical changelog entries keep the TaxTrack name.
 
@@ -71,11 +71,11 @@ Fix: pass the whole year through, and add checks to `scripts/self-check.ts` for 
 - Retro uses the Synthwave logo in the header, and the Memphis logo on the splash and sign-in.
 - The mileage track is for one car, because the 5,000 km cap is for each car. A Logbook year shows kilometres and logbook progress, with no 5,000 km track.
 - A quick trip saves a trip dated today, with the saved purpose, and offers Undo.
-- The monthly working-from-home goal stays off until it is set. A week of only leave or public holidays does not break a streak. In an Actual costs year, the $100 badge uses the claimed running costs.
+- The monthly working-from-home goal stays off until it is set. A week of only leave or public holidays does not break a streak. Working-from-home badges count hours, including in an Actual costs year.
 - Audit readiness counts claimed expenses that normally need a receipt. It leaves out cents-per-km trips, laundry worked out by loads, and bills covered by the fixed rate.
 - Assets can hold a receipt in Section 6. Rentals wait.
 - Badges are worked out from the records for the selected income year, so one can lock again if records are deleted. Unlock dates are not saved. The backup date is saved, encrypted.
-- A toast animates for about half a second and stays readable for about 3 seconds. It never takes focus or blocks entry.
+- An unlock reward appears in the middle of the screen, with a short burst, and stays until it is clicked. It never takes focus.
 - Existing `TAXTRACK-` recovery keys keep working. New keys start with `DEDUCTAROO-`. The delete phrase becomes "DELETE MY DEDUCTAROO".
 - Backup zips stay readable, so an accountant can open them. The FAQ says they are not encrypted.
 - A backup import screen is not part of Section 1. It is optional Phase 8.
@@ -149,7 +149,7 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 - `lib/achievements.ts`: a week counts with one or more work-from-home days. The current week never breaks a streak. Weeks run across 1 July, so it reads both years.
 - A week of only leave or public holidays is skipped and does not break the streak.
 - Hours and dollars come from `calculateClaims` in `lib/calculations.ts`, at `year.wfhCentsPerHour`.
-- `wfh-100-aud` in an Actual costs year uses the claimed running costs, because hours are not worth dollars there.
+- Working-from-home badges count the hours on the calendar. An Actual costs year still uses those hours, because the bills are a separate claim.
 - Monthly goal: optional, off until set.
 
 ### Section 5: assets
@@ -172,7 +172,7 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 - `vault-keeper` and `eofy-ready` need to know a backup was downloaded. Nothing records that today. Add an optional date for each income year, set by `components/BackupModal.tsx`.
 - Badge rules live in `lib/achievements.ts` as typed code, using the ids and files in `manifest.json`. The rule text in that file is never run as code.
 - Badges are worked out from the records for the selected income year. Unlock dates are not saved.
-- Opening the app or changing year does not replay old toasts. Several unlocks at once make one toast. The toast animates for about half a second and stays readable for about 3 seconds, without taking focus.
+- Opening the app or changing year does not replay old unlocks. Several unlocks at once make one reward. It appears in the middle of the screen, bursts for about half a second, and stays until it is clicked, without taking focus.
 - "Audit Shielded" gets a line saying it means receipts are attached, not protection from an ATO review.
 
 ### Section 7: privacy, exports, checks

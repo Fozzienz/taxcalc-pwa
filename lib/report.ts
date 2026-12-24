@@ -75,6 +75,7 @@ export interface YearReport {
     claimAud: number;
     claimLabel: string;
     receiptStatus: string;
+    receiptPath?: string;
   }> | null;
 }
 
@@ -277,7 +278,8 @@ export function buildYearReport(
               claimAud: aud(claimCents),
               claimLabel: formatCents(claimCents),
               costLabel: formatCents(toCents(asset.cost)),
-              receiptStatus: "No file",
+              receiptStatus: asset.receiptId && paths[asset.receiptId] ? "Attached" : asset.receiptId ? "Attached" : "Missing",
+              ...(asset.receiptId && paths[asset.receiptId] ? { receiptPath: paths[asset.receiptId] } : {}),
             };
           })
         : null,

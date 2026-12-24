@@ -2,36 +2,53 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
-import { calendarCells, formatLongDate, formatMonth, initialMonth, isUsualWorkDay, monthsOf, WEEKDAYS } from "@/lib/dates";
+import { monthWfhHours, wfhClaimDollars, wfhWeekStreak } from "@/lib/achievements";
+import { calendarCells, formatLongDate, formatMonth, initialMonth, isUsualWorkDay, monthsOf, toIsoDate, WEEKDAYS } from "@/lib/dates";
 import { holidayOn, holidayStateLabel, type AustralianState } from "@/lib/holidays";
-import { formatHours } from "@/lib/money";
-import { modeById, type DayLog, type Expense, type WfhMethod } from "@/lib/types";
+import { formatHours, formatWholeDollars } from "@/lib/money";
+import { modeById, type CarLogbook, type CarMethod, type DayLog, type Expense, type WfhMethod } from "@/lib/types";
 import type { FinancialYear } from "@/lib/ato-rules";
-import { buttonClass, cx, Panel } from "@/components/ui";
+import { buttonClass, cx, Field, Panel, TextBox } from "@/components/ui";
 
 export function CalendarView({
   year,
   logs,
+  streakLogs,
   expenses,
   wfhMethod,
+  carMethod,
+  logbook,
   workDays,
   holidayState,
+  achievementsEnabled,
+  monthlyGoalHours,
+  onMonthlyGoal,
   onOpenDay,
 }: {
   year: FinancialYear;
   logs: Record<string, DayLog>;
+  streakLogs: readonly DayLog[];
   expenses: Expense[];
   wfhMethod: WfhMethod;
+  carMethod: CarMethod;
+  logbook: CarLogbook | undefined;
   workDays: readonly number[];
   holidayState: AustralianState;
+  achievementsEnabled: boolean;
+  monthlyGoalHours: number | undefined;
+  onMonthlyGoal: (hours: number | null) => void;
   onOpenDay: (date: string) => void;
 }) {
   const months = monthsOf(year.start, year.end);
   const [seenYear, setSeenYear] = useState(year.id);
   const [cursor, setCursor] = useState(() => initialMonth(year, Object.keys(logs)));
+  const [goalDraft, setGoalDraft] = useState(monthlyGoalHours == null ? "" : String(monthlyGoalHours));
+  const [goalError, setGoalError] = useState<string | null>(null);
   if (seenYear !== year.id) {
     setSeenYear(year.id);
     setCursor(initialMonth(year, Object.keys(logs)));
+    setGoalDraft(monthlyGoalHours == null ? "" : String(monthlyGoalHours));
+    setGoalError(null);
   }
 
   const index = months.findIndex((item) => item.year === cursor.year && item.month === cursor.month);
@@ -48,6 +65,41 @@ export function CalendarView({
   }
   const holidayCount = cells.filter((cell) => cell && holidayOn(cell.iso, holidayState)).length;
   const stateName = holidayStateLabel(holidayState);
+  const today = toIsoDate(new Date());
+  const asOf = today < year.start ? year.start : today > year.end ? year.end : today;
+  const streak = wfhWeekStreak({
+    logs: streakLogs,
+    asOf,
+    workDays,
+    holidayState,
+    earliest: year.start > "2025-07-01" ? "2025-07-01" : year.start,
+  });
+  const claim = wfhClaimDollars({
+    year,
+    dayLogs: Object.values(logs),
+    expenses,
+    wfhMethod,
+    carMethod,
+    logbook,
+  });
+  const monthHours = monthWfhHours(Object.values(logs), current.year, current.month);
+  const goalPercent = monthlyGoalHours ? Math.max(0, Math.min(100, (monthHours / monthlyGoalHours) * 100)) : 0;
+
+  function saveGoal() {
+    const text = goalDraft.trim();
+    if (!text) {
+      onMonthlyGoal(null);
+      setGoalError(null);
+      return;
+    }
+    const hours = Number(text);
+    if (!Number.isFinite(hours) || hours < 0.1 || hours > 200 || Math.abs(hours * 10 - Math.round(hours * 10)) > 1e-6) {
+      setGoalError("Use hours from 0.1 to 200, in tenths.");
+      return;
+    }
+    onMonthlyGoal(Math.round(hours * 10) / 10);
+    setGoalError(null);
+  }
 
   return (
     <div className="space-y-4">
@@ -64,6 +116,58 @@ export function CalendarView({
           {formatHours(wfhTenths / 10)} h from home this month
         </p>
       </div>
+
+      <Panel>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-fog">Hours this year</p>
+            <p className="mt-1 font-mono text-2xl font-semibold">{formatHours(claim.hours)}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-fog">{wfhMethod === "actual" ? "Running-cost claim" : "Fixed-rate claim"}</p>
+            <p className="mt-1 font-mono text-2xl font-semibold">{formatWholeDollars(claim.dollars)}</p>
+          </div>
+          {achievementsEnabled ? (
+            <div>
+              <p className="text-xs uppercase tracking-wide text-fog">Weekly streak</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{streak}</p>
+              <p className="mt-1 text-xs leading-5 text-fog">
+                {streak === 1 ? "1 week with working from home." : `${streak} weeks with working from home.`} This week does not break it. Leave and public holidays are skipped.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-xs uppercase tracking-wide text-fog">This month</p>
+              <p className="mt-1 font-mono text-2xl font-semibold">{formatHours(monthHours)} h</p>
+            </div>
+          )}
+        </div>
+        <div className="mt-4 border-t border-line pt-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="sm:max-w-xs sm:flex-1">
+              <Field label="Monthly hours goal" hint="Off until you set it.">
+                <TextBox inputMode="decimal" placeholder="Off" value={goalDraft} onChange={(event) => setGoalDraft(event.target.value)} onClear={() => { setGoalDraft(""); onMonthlyGoal(null); setGoalError(null); }} />
+              </Field>
+            </div>
+            <button type="button" className={buttonClass.ghost} onClick={saveGoal}>
+              Save goal
+            </button>
+          </div>
+          {goalError ? <p className="mt-2 text-sm text-rose">{goalError}</p> : null}
+          {monthlyGoalHours ? (
+            <div className="mt-3">
+              <div className="h-2 overflow-hidden rounded-full bg-ink">
+                <div className="h-full rounded-full bg-mint" style={{ width: `${goalPercent}%` }} />
+              </div>
+              <p className="mt-2 text-xs text-fog">
+                {formatHours(monthHours)} of {formatHours(monthlyGoalHours)} hours this month
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-fog">{formatHours(monthHours)} hours logged this month. The goal stays off until you set one.</p>
+          )}
+        </div>
+      </Panel>
 
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

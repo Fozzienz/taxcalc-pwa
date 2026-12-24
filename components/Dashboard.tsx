@@ -13,6 +13,9 @@ export function Dashboard({
   summary,
   logs,
   expenses,
+  achievementsEnabled,
+  auditPercent,
+  auditDetail,
   onOpenDay,
   onEditExpense,
   onBrowse,
@@ -21,6 +24,9 @@ export function Dashboard({
   summary: SummaryModel;
   logs: DayLog[];
   expenses: Expense[];
+  achievementsEnabled: boolean;
+  auditPercent: number;
+  auditDetail: string;
   onOpenDay: (date: string) => void;
   onEditExpense: (id: string) => void;
   onBrowse: (tab: "calendar" | "expenses") => void;
@@ -104,6 +110,11 @@ export function Dashboard({
             detail="Whole dollars to type into myTax"
           />
         </div>
+        {achievementsEnabled ? (
+          <p className="mt-4 text-sm text-fog">
+            Audit readiness {auditPercent}%. {auditDetail}
+          </p>
+        ) : null}
         {visibleBars.length > 0 ? (
         <div className="mt-6 space-y-2">
           {visibleBars.map(([label, cents]) => (

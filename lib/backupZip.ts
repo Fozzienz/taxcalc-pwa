@@ -9,7 +9,6 @@ const LEGACY_JSON_NAME = "taxtrack.json";
 const README = `DeductaRoo backup for one income year.
 
 deductaroo.json is that year's records.
-Older zips used taxtrack.json. This copy can still open those.
 The Excel workbook and the PDF are the reports for the same year.
 receipts/ holds each photo, PDF, or Word invoice from that year.
 Those filenames match the Receipt column in the Excel report.
@@ -23,7 +22,7 @@ export function backupToZipBytes(file: BackupFile, extras: Record<string, Uint8A
     ...extras,
   };
   const copy = structuredClone(file);
-  const paths = receiptExportPaths(FINANCIAL_YEARS.flatMap((year) => file.years[year.id].expenses));
+  const paths = receiptExportPaths(FINANCIAL_YEARS.flatMap((year) => file.years[year.id].expenses), file.assets ?? []);
   for (const year of FINANCIAL_YEARS) {
     copy.years[year.id].expenses = file.years[year.id].expenses.map((expense) => {
       const { receiptImage, ...rest } = expense;
@@ -32,6 +31,12 @@ export function backupToZipBytes(file: BackupFile, extras: Record<string, Uint8A
       return receiptFile ? { ...rest, receiptFile } : rest;
     });
   }
+  copy.assets = (file.assets ?? []).map((asset) => {
+    const { receiptImage, ...rest } = asset;
+    const receiptFile = rest.receiptId ? paths[rest.receiptId] : undefined;
+    if (receiptImage && receiptFile) packed[receiptFile] = dataUrlToBytes(receiptImage);
+    return receiptFile ? { ...rest, receiptFile } : rest;
+  });
   packed[JSON_NAME] = strToU8(JSON.stringify(copy));
   return zipSync(packed, { level: 6 });
 }
@@ -52,19 +57,21 @@ export function backupFromZipBytes(bytes: Uint8Array): unknown {
     throw new Error("The backup inside that zip is not valid JSON.");
   }
   if (!parsed || typeof parsed !== "object") throw new Error("The backup inside that zip could not be read.");
-  const record = parsed as { years?: Record<string, { expenses?: Array<Record<string, unknown>> }> };
+  const record = parsed as { years?: Record<string, { expenses?: Array<Record<string, unknown>> }>; assets?: Array<Record<string, unknown>> };
+  const restore = (item: Record<string, unknown>) => {
+    const id = item.receiptId;
+    if (typeof id !== "string" || item.receiptImage) return;
+    const named = typeof item.receiptFile === "string" ? item.receiptFile.replace(/^\/+/, "") : "";
+    const match = named && files[named] ? named : Object.keys(files).find((name) => name.startsWith(`receipts/${id}.`));
+    if (!match) return;
+    const mime = mimeFor(match);
+    if (!mime) return;
+    item.receiptImage = bytesToDataUrl(files[match], mime);
+  };
   for (const year of Object.values(record.years ?? {})) {
-    for (const expense of year.expenses ?? []) {
-      const id = expense.receiptId;
-      if (typeof id !== "string" || expense.receiptImage) continue;
-      const named = typeof expense.receiptFile === "string" ? expense.receiptFile.replace(/^\/+/, "") : "";
-      const match = named && files[named] ? named : Object.keys(files).find((name) => name.startsWith(`receipts/${id}.`));
-      if (!match) continue;
-      const mime = mimeFor(match);
-      if (!mime) continue;
-      expense.receiptImage = bytesToDataUrl(files[match], mime);
-    }
+    for (const expense of year.expenses ?? []) restore(expense);
   }
+  for (const asset of record.assets ?? []) restore(asset);
   return parsed;
 }
 
