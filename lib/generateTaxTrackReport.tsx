@@ -65,7 +65,7 @@ export async function buildTaxTrackPdfBlob(
   const prepared = new Date();
   const report = buildYearReport(year, data, prepared, options);
   const [wordmarkDataUrl, markDataUrl] = await Promise.all([
-    readDataUrl("/deductaroo-logo.png"),
+    readDataUrl("/deductaroo-logo-print.png"),
     readDataUrl("/deductaroo-mark.png"),
   ]);
   await registerPdfFonts();

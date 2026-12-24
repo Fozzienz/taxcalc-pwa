@@ -78,6 +78,13 @@ const styles = StyleSheet.create({
 });
 
 function Logo({ wordmarkDataUrl, markDataUrl, variant }: { wordmarkDataUrl?: string | null; markDataUrl?: string | null; variant: "header" | "continued" }) {
+  if (wordmarkDataUrl) {
+    return variant === "continued" ? (
+      <Image src={wordmarkDataUrl} style={{ width: 118, height: 23 }} />
+    ) : (
+      <Image src={wordmarkDataUrl} style={{ width: 176, height: 35 }} />
+    );
+  }
   if (variant === "continued") {
     return (
       <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -157,13 +164,13 @@ export function TaxTrackReportDocument({
           fixed
           style={{ position: "absolute", top: 16, left: 32 }}
           render={({ pageNumber }) =>
-            pageNumber > 1 ? <Logo markDataUrl={markDataUrl} variant="continued" /> : null
+            pageNumber > 1 ? <Logo wordmarkDataUrl={wordmarkDataUrl} markDataUrl={markDataUrl} variant="continued" /> : null
           }
         />
 
         <View style={styles.header}>
           <View>
-            <Logo wordmarkDataUrl={wordmarkDataUrl} variant="header" />
+            <Logo wordmarkDataUrl={wordmarkDataUrl} markDataUrl={markDataUrl} variant="header" />
             <Text style={styles.reportTitle}>Income year record</Text>
           </View>
           <View style={styles.reportMeta}>

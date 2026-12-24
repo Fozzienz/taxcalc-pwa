@@ -101,7 +101,7 @@ Fix: pass the whole year through, and add checks to `scripts/self-check.ts` for 
 | PBKDF2 and AES-GCM settings, stored salts, wrapped keys in `lib/crypto/vaultCrypto.ts` | Existing accounts could not be opened |
 | The `TAXTRACK-` prefix on existing recovery keys | The whole string, prefix included, makes the key |
 | `app: "taxtrack"` inside records and backups | An older open copy of the app would reject the account records. Reading also keeps accepting `daybook`. |
-| `taxtrack.json` inside the zip | Old zips must stay readable |
+| `taxtrack.json` inside older zips | New zips write `deductaroo.json`. Reading still accepts `taxtrack.json`. |
 | Tables, row level security, `delete_own_account`, environment variable names | The server depends on them |
 | IndexedDB name `taxtrack` | Receipt files live there |
 
