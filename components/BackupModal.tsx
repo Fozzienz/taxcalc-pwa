@@ -90,8 +90,7 @@ export function BackupModal({
         <div className="mt-3 flex flex-wrap gap-2">
           <ReportActions
             year={year}
-            logs={Object.values(data.dayLogs)}
-            expenses={data.expenses}
+            data={data}
             rentals={{
               enabled: rentalsOn,
               properties: state.properties ?? [],

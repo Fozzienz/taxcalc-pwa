@@ -6,19 +6,17 @@ import type { FinancialYear } from "@/lib/ato-rules";
 import { downloadTaxTrackPdf, downloadTaxTrackWorkbook } from "@/lib/generateTaxTrackReport";
 import { receiptExportPaths } from "@/lib/receiptFilename";
 import { attachReceiptImages } from "@/lib/receiptStore";
-import type { DayLog, DepreciatingAsset, Expense, RentalExpense, RentalProperty } from "@/lib/types";
+import type { DepreciatingAsset, RentalExpense, RentalProperty, YearData } from "@/lib/types";
 import { buttonClass } from "@/components/ui";
 
 export function ReportActions({
   year,
-  logs,
-  expenses,
+  data,
   rentals,
   assets = [],
 }: {
   year: FinancialYear;
-  logs: DayLog[];
-  expenses: Expense[];
+  data: YearData;
   rentals?: { enabled: boolean; properties: RentalProperty[]; expenses: RentalExpense[] };
   assets?: readonly DepreciatingAsset[];
 }) {
@@ -29,9 +27,9 @@ export function ReportActions({
     if (busy) return;
     setBusy(kind);
     try {
-      const imaged = await attachReceiptImages(expenses);
-      const data = {
-        dayLogs: Object.fromEntries(logs.map((log) => [log.date, log])),
+      const imaged = await attachReceiptImages(data.expenses);
+      const reportData = {
+        ...data,
         expenses: imaged,
         rentalExpenses: rentals?.enabled ? rentals.expenses : [],
       };
@@ -42,8 +40,8 @@ export function ReportActions({
         receiptPaths: receiptExportPaths(imaged),
         omitDailyLog: kind === "pdf" && summaryOnly,
       };
-      if (kind === "excel") await downloadTaxTrackWorkbook(year, data, options);
-      else await downloadTaxTrackPdf(year, data, options);
+      if (kind === "excel") await downloadTaxTrackWorkbook(year, reportData, options);
+      else await downloadTaxTrackPdf(year, reportData, options);
     } finally {
       setBusy(null);
     }

@@ -8,6 +8,10 @@ What’s new in TaxTrack. Plain language only.
 
 - Laundry can be one wash, or loads each week.
 
+### Fixed
+
+- Excel, PDF, and the year zip keep Actual costs and the logbook.
+
 ## [0.8.0] - 2026-11-27
 
 ### Added

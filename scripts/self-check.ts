@@ -1,5 +1,5 @@
 import { assetTreatment, yearById } from "../lib/ato-rules";
-import { backupFilename, backupToState, mergeBackups, validateBackup } from "../lib/backup";
+import { backupFilename, backupToState, backupYearWithExpenses, mergeBackups, validateBackup } from "../lib/backup";
 import { laundryAmount, laundryBasis } from "../lib/laundry";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { backupFromZipBytes, backupToZipBytes } from "../lib/backupZip";
@@ -8,7 +8,7 @@ import { calendarCells, financialYearIdFor, isUsualWorkDay, isWeekend, monthsOf,
 import { holidayOn } from "../lib/holidays";
 import { deductionCents, portionCents, toCents } from "../lib/money";
 import { buildSummary } from "../lib/summary";
-import { buildCsvReport } from "../lib/report";
+import { buildCsvReport, buildYearReport } from "../lib/report";
 import { buildTaxTrackWorkbook } from "../lib/reportWorkbook";
 import { latestPublishedVersion, parseChangelog, readChangelog } from "../lib/changelog";
 import { summariseRentals } from "../lib/rentals";
@@ -448,6 +448,67 @@ const logbookOnSummary = buildSummary(reportYear, {
   logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
 });
 assert(logbookOnSummary.totalDollars === 20 && logbookOnSummary.blocks.some((block) => block.id === "car" && block.kicker === "Logbook"), "the summary uses the logbook percentage");
+const actualYear: YearData = {
+  dayLogs: { "2025-07-14": { date: "2025-07-14", mode: "wfh", hours: 7.6, notes: "", receiptMarker: false } },
+  expenses: [expense({ id: "phone-actual", amount: 100, category: "phone", workUsePercent: 40, description: "Phone" })],
+  wfhMethod: "actual",
+};
+const actualSummary = buildSummary(reportYear, actualYear);
+const actualReport = buildYearReport(reportYear, actualYear);
+assert(actualSummary.totalDollars === 40 && actualReport.totalDollars === 40 && actualReport.wfhMethodLabel === "Actual costs", "an actual-costs report matches the summary");
+const actualSheet = XLSX.utils.sheet_to_csv(XLSX.read(buildTaxTrackWorkbook(reportYear, actualYear, prepared)).Sheets.Summary);
+assert(actualSheet.includes("Actual costs") && actualSheet.includes("40"), "the workbook keeps the actual-costs total");
+const logbookYear: YearData = {
+  dayLogs: {},
+  expenses: [
+    expense({ id: "log-trip", amount: 0, category: "car", kilometres: 100, carRecord: "trip" }),
+    expense({ id: "log-fuel", amount: 200, category: "car", carRecord: "cost", carCost: "fuel", description: "Fuel" }),
+  ],
+  carMethod: "logbook",
+  logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
+};
+const logbookReport = buildYearReport(reportYear, logbookYear);
+assert(logbookReport.totalDollars === 20 && logbookReport.mileageRows[0]?.rateLabel === "Logbook", "a logbook report matches the summary");
+const logbookSheet = XLSX.utils.sheet_to_csv(XLSX.read(buildTaxTrackWorkbook(reportYear, logbookYear, prepared)).Sheets.Summary);
+assert(logbookSheet.includes("20"), "the workbook keeps the logbook total");
+const keptYear = backupYearWithExpenses(
+  {
+    dayLogs: [],
+    expenses: [],
+    rentalExpenses: [],
+    wfhMethod: "actual",
+    carMethod: "logbook",
+    logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
+  },
+  [],
+);
+assert(keptYear.wfhMethod === "actual" && keptYear.carMethod === "logbook" && keptYear.logbook?.closingKilometres === 11000, "attaching receipts keeps the year methods");
+const methodZip = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  settings: { defaultWfhHours: 7.6 },
+  years: {
+    "2025-26": {
+      dayLogs: [],
+      expenses: [],
+      wfhMethod: "actual",
+      carMethod: "logbook",
+      logbook: { started: "2025-07-01", openingKilometres: 10000, closingKilometres: 11000 },
+    },
+  },
+});
+assert(methodZip.ok, "a backup can carry the year methods");
+if (methodZip.ok) {
+  const restoredMethods = validateBackup(backupFromZipBytes(backupToZipBytes(methodZip.data)));
+  assert(
+    restoredMethods.ok &&
+      restoredMethods.data.years["2025-26"].wfhMethod === "actual" &&
+      restoredMethods.data.years["2025-26"].carMethod === "logbook" &&
+      restoredMethods.data.years["2025-26"].logbook?.closingKilometres === 11000,
+    "a year zip keeps the working-from-home method, car method, and logbook",
+  );
+}
 const fuelOnCents = buildSummary(reportYear, {
   dayLogs: {},
   expenses: [expense({ id: "fuel-only", amount: 200, category: "car", carRecord: "cost", carCost: "fuel", description: "Fuel" })],

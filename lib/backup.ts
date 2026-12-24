@@ -46,6 +46,15 @@ export interface BackupYear {
   logbook?: CarLogbook;
 }
 
+/** Keeps the year's methods and logbook when receipt files are attached or stored. */
+export function backupYearWithExpenses(year: BackupYear, expenses: BackupExpense[]): BackupYear {
+  return {
+    ...year,
+    expenses,
+    rentalExpenses: year.rentalExpenses ?? [],
+  };
+}
+
 export interface BackupFile {
   app: "taxtrack";
   version: 1;
@@ -857,7 +866,7 @@ export async function downloadBackup(state: AppState, yearId: YearId = state.act
     receiptPaths: receiptExportPaths(imaged),
   };
   const data = {
-    dayLogs: source.dayLogs,
+    ...source,
     expenses: imaged,
     rentalExpenses: options.rentals ? (source.rentalExpenses ?? []) : [],
   };
