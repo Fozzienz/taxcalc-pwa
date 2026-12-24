@@ -4,8 +4,13 @@ What’s new in DeductaRoo. Plain language only.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
 ### Added
 
+- Laundry can be one wash, or loads each week.
+- Menu, Display, can switch the look between Default and Retro.
+- Menu, Features, can turn achievements off.
 - Expenses shows the kilometres and the claim for one car.
 - A saved trip can be logged for today, with Undo.
 - The hours diary shows a weekly working-from-home streak.
@@ -19,30 +24,16 @@ What’s new in DeductaRoo. Plain language only.
 
 ### Changed
 
+- The app is now DeductaRoo, with the new name, logo, and icons.
+- The year zip names the records deductaroo.json.
+- The PDF shows the DeductaRoo logo and wordmark.
 - A logbook year shows kilometres and logbook progress, without the 5,000 km cap.
 
 ### Fixed
 
+- Excel, PDF, and the year zip keep Actual costs and the logbook.
 - The car on the kilometre track follows the kilometres logged.
 - The year zip readme no longer names the old records file.
-
-## [0.9.0] - 2026-12-24
-
-### Added
-
-- Laundry can be one wash, or loads each week.
-- Menu, Display, can switch the look between Default and Retro.
-- Menu, Features, can turn achievements off.
-
-### Changed
-
-- The app is now DeductaRoo, with the new name, logo, and icons.
-- The year zip names the records deductaroo.json.
-- The PDF shows the DeductaRoo logo and wordmark.
-
-### Fixed
-
-- Excel, PDF, and the year zip keep Actual costs and the logbook.
 
 ## [0.8.0] - 2026-11-27
 

@@ -58,14 +58,16 @@ export function ChangelogScreen({ releases }: { releases: ChangelogRelease[] }) 
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Changelog</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-fog">
-            What has shipped in DeductaRoo. Coming next is the work in progress. A version number is a batch that has been published.
+            What has shipped in DeductaRoo. A version number is a batch that has been published.
           </p>
         </div>
       </div>
       <div className="mt-8 space-y-6">
-        {releases.map((release) => (
-          <ReleaseCard key={release.version} release={release} />
-        ))}
+        {releases
+          .filter((release) => release.version.toLowerCase() !== "unreleased" || release.subsections.some((subsection) => subsection.items.length > 0))
+          .map((release) => (
+            <ReleaseCard key={release.version} release={release} />
+          ))}
       </div>
     </main>
   );
