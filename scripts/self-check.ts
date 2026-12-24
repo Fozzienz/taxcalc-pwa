@@ -14,8 +14,9 @@ import { latestPublishedVersion, parseChangelog, readChangelog } from "../lib/ch
 import { parseUiTheme } from "../lib/display";
 import { getThemeAsset, headerLogo, stackedLogo } from "../lib/themeAssets";
 import { summariseRentals } from "../lib/rentals";
-import { depreciationSchedule } from "../lib/depreciation";
+import { depreciationSchedule, summariseGear } from "../lib/depreciation";
 import { summariseCar, summariseLogbook } from "../lib/car";
+import { attachedReceiptCount, auditReadiness, evaluateBadges, expenseFromTripPreset, mileageForCar, monthWfhHours, wfhClaimDollars, wfhWeekStreak, weekStart } from "../lib/achievements";
 import { createUserVaultBundle, decryptJson, encryptJson, normalizeRecoveryKey, rewrapVaultForNewPassword, unlockVaultWithPassword, unlockVaultWithRecoveryKey } from "../lib/crypto/vaultCrypto";
 import * as XLSX from "xlsx";
 import type { DepreciatingAsset, Expense, YearData } from "../lib/types";
@@ -260,7 +261,9 @@ if (jpeg.ok) {
     years: Record<string, { expenses: Array<{ receiptId?: string; receiptFile?: string }> }>;
   };
   assert(!packed["taxtrack.json"], "a new year zip names the records deductaroo.json");
-  assert(new TextDecoder().decode(packed["README.txt"] ?? new Uint8Array()).includes("deductaroo.json"), "the zip readme names deductaroo.json");
+  const readme = new TextDecoder().decode(packed["README.txt"] ?? new Uint8Array());
+  assert(readme.includes("deductaroo.json"), "the zip readme names deductaroo.json");
+  assert(!/taxtrack/i.test(readme), "the zip readme does not name the old records file");
   assert(saved.years["2025-26"]?.expenses[0]?.receiptFile === receiptName, "the backup records the receipt path");
   const restored = validateBackup(backupFromZipBytes(zipped));
   assert(restored.ok && restored.data.years["2025-26"].expenses[0]?.receiptImage === "data:image/jpeg;base64,abcd", "a zip backup keeps the receipt file");
@@ -386,6 +389,55 @@ assert(parseUiTheme(null) === "default" && parseUiTheme("retro") === "retro" && 
 assert(getThemeAsset("retro", "car.svg") === "/assets/retro/car.svg", "a themed file stays under that look");
 assert(headerLogo("default", true) === "/assets/default/logo-mark.svg" && headerLogo("retro", true) === "/assets/retro/logo-synthwave.svg", "the header logo follows the look");
 assert(stackedLogo("retro") === "/assets/retro/logo.svg", "splash and sign-in use the stacked retro logo");
+assert(kept.ok && !kept.data.settings.tripPresets && kept.data.years["2025-26"].wfhMonthlyGoalHours == null, "an older backup starts with no saved trips and no monthly goal");
+const presetFile = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  settings: {
+    defaultWfhHours: 7.6,
+    tripPresets: [{ id: "home-office", label: "Home to the office", kilometres: 18.5, vehicle: "", purpose: "work" }],
+  },
+  years: { "2025-26": { dayLogs: [], expenses: [], wfhMonthlyGoalHours: 40 } },
+});
+assert(presetFile.ok && presetFile.data.settings.tripPresets?.[0]?.kilometres === 18.5 && presetFile.data.years["2025-26"].wfhMonthlyGoalHours === 40, "saved trips and a monthly goal round-trip");
+assert(!validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26", settings: { defaultWfhHours: 7.6, tripPresets: [{ id: "bad", label: "", kilometres: 4, vehicle: "", purpose: "work" }] }, years: { "2025-26": { dayLogs: [], expenses: [] } } }).ok, "a saved trip without a name is rejected");
+assert(weekStart("2026-07-01") === "2026-06-29", "a week starts on Monday, including the week that crosses 1 July");
+const streakLogs = [
+  { date: "2026-06-30", mode: "wfh" as const, hours: 7.6, notes: "", receiptMarker: false },
+  { date: "2026-07-02", mode: "wfh" as const, hours: 7.6, notes: "", receiptMarker: false },
+  { date: "2026-07-06", mode: "leave" as const, hours: 0, notes: "", receiptMarker: false },
+  { date: "2026-07-07", mode: "leave" as const, hours: 0, notes: "", receiptMarker: false },
+  { date: "2026-07-08", mode: "leave" as const, hours: 0, notes: "", receiptMarker: false },
+  { date: "2026-07-09", mode: "leave" as const, hours: 0, notes: "", receiptMarker: false },
+  { date: "2026-07-10", mode: "leave" as const, hours: 0, notes: "", receiptMarker: false },
+  { date: "2026-07-14", mode: "wfh" as const, hours: 6, notes: "", receiptMarker: false },
+];
+assert(wfhWeekStreak({ logs: streakLogs, asOf: "2026-07-16", workDays: [1, 2, 3, 4, 5], holidayState: "QLD", earliest: "2025-07-01" }) === 2, "a leave week is skipped and the current week does not need a day yet");
+assert(wfhWeekStreak({ logs: streakLogs, asOf: "2026-07-15", workDays: [1, 2, 3, 4, 5], holidayState: "QLD", earliest: "2025-07-01" }) === 2, "the streak reads both sides of 1 July");
+const actualClaim = wfhClaimDollars({
+  year: yearById("2025-26"),
+  dayLogs: [{ date: "2025-08-01", mode: "wfh", hours: 10, notes: "", receiptMarker: false }],
+  expenses: [{ id: "power", date: "2025-08-02", amount: 420, category: "energy", description: "Power", merchant: "", paymentMethod: "card", notes: "", dgrConfirmed: false, isEquipment: false, workUsePercent: 15, kilometres: null, vehicle: "", receiptId: null }],
+  wfhMethod: "actual",
+});
+assert(actualClaim.hours === 10 && actualClaim.dollars === 63, "an actual-costs year uses the claimed running costs");
+const fixedClaim = wfhClaimDollars({
+  year: yearById("2025-26"),
+  dayLogs: [{ date: "2025-08-01", mode: "wfh", hours: 10, notes: "", receiptMarker: false }],
+  expenses: [],
+  wfhMethod: "fixed",
+});
+assert(fixedClaim.dollars === 7, "a fixed-rate year uses the hourly claim");
+assert(monthWfhHours([{ date: "2025-08-01", mode: "wfh", hours: 7.6, notes: "", receiptMarker: false }], 2025, 7) === 7.6, "monthly hours count only that month");
+const mileageCars = [
+  { id: "a", date: "2025-08-01", amount: 8.8, category: "car" as const, description: "Site", merchant: "", paymentMethod: "card" as const, notes: "", dgrConfirmed: false, isEquipment: false, workUsePercent: 100, kilometres: 10, vehicle: "Ute", receiptId: null },
+  { id: "b", date: "2025-08-02", amount: 17.6, category: "car" as const, description: "Site", merchant: "", paymentMethod: "card" as const, notes: "", dgrConfirmed: false, isEquipment: false, workUsePercent: 100, kilometres: 20, vehicle: "Van", receiptId: null },
+];
+assert(mileageForCar(mileageCars, 88, "Ute").dollars === 8 && mileageForCar(mileageCars, 88, "Van").kilometres === 20, "the mileage card follows one car");
+assert(Math.abs(mileageForCar([{ ...mileageCars[0], kilometres: 466.9, vehicle: "Car" }], 91, "Car").capPercent - 9.338) < 0.001, "466.9 km sits just before the 500 km mark on the 5,000 km track");
+const quick = expenseFromTripPreset({ id: "p", label: "Home to the office", kilometres: 18.5, vehicle: "Ute", purpose: "work" }, "trip-1", "2025-08-04", yearById("2025-26"), "cents");
+assert(quick.amount === 16.28 && quick.date === "2025-08-04" && quick.kilometres === 18.5, "a quick trip uses the year rate");
 
 function sampleAsset(overrides: Partial<DepreciatingAsset> = {}): DepreciatingAsset {
   return {
@@ -402,6 +454,81 @@ function sampleAsset(overrides: Partial<DepreciatingAsset> = {}): DepreciatingAs
 }
 const prime = depreciationSchedule(sampleAsset());
 assert(prime[0]?.claimCents === 50000 && prime[1]?.claimCents === 50000 && prime.length === 4, "prime cost writes off $2,000 as $500 a year");
+const receiptYear = yearById("2025-26");
+const claimedPhone = expense({ id: "phone", amount: 100, category: "phone", receiptId: "r1" });
+const missingUniform = expense({ id: "shirt", amount: 80, category: "clothing" });
+const kmTrip = expense({ id: "trip", amount: 8.8, category: "car", kilometres: 10, vehicle: "Car" });
+const loadWash = expense({ id: "wash", amount: 1, category: "laundry", laundry: { workLoads: 1, mixedLoads: 0 } });
+const unsure = expense({ id: "maybe", amount: 20, category: "unsure" });
+assert(attachedReceiptCount([claimedPhone, missingUniform, kmTrip]) === 1, "receipt count means expenses with a receipt attached");
+const fixedAudit = auditReadiness({
+  year: receiptYear,
+  data: { dayLogs: {}, expenses: [claimedPhone, missingUniform, kmTrip, loadWash, unsure], wfhMethod: "fixed", carMethod: "cents" },
+  assets: [sampleAsset()],
+});
+assert(fixedAudit.needed === 2 && fixedAudit.shielded === 0 && fixedAudit.percent === 0, "fixed-rate audit readiness counts the uniform and the laptop, and leaves out the phone, the trip, laundry loads, and not sure yet");
+const actualAudit = auditReadiness({
+  year: receiptYear,
+  data: { dayLogs: {}, expenses: [claimedPhone], wfhMethod: "actual", carMethod: "cents" },
+  assets: [],
+});
+assert(actualAudit.needed === 1 && actualAudit.shielded === 1 && actualAudit.percent === 100, "an actual-costs phone bill with a receipt is audit ready");
+const tenReceipts = Array.from({ length: 10 }, (_, index) => expense({ id: `r${index}`, amount: 12, category: "other", receiptId: `id-${index}` }));
+const receiptBadges = evaluateBadges({ year: receiptYear, data: { dayLogs: {}, expenses: tenReceipts }, assets: [] });
+assert(receiptBadges.find((badge) => badge.id === "receipts-10")?.unlocked === true, "10 attached receipts unlock the receipts pin");
+assert(receiptBadges.find((badge) => badge.id === "shoebox-slayer")?.unlocked === false, "10 receipts do not unlock Shoebox Slayer");
+function wfhYear(days: number, hours: number, extras: YearData["dayLogs"][string][] = []): YearData {
+  const dayLogs: YearData["dayLogs"] = {};
+  for (let index = 0; index < days; index += 1) {
+    const date = `2025-08-${String(index + 1).padStart(2, "0")}`;
+    dayLogs[date] = { date, mode: "wfh", hours, notes: "", receiptMarker: false };
+  }
+  for (const log of extras) dayLogs[log.date] = log;
+  return { dayLogs, expenses: [], wfhMethod: "fixed", carMethod: "cents" };
+}
+const shortHours = evaluateBadges({ year: receiptYear, data: wfhYear(13, 7.6, [{ date: "2025-08-20", mode: "leave", hours: 7.6, notes: "", receiptMarker: false }]), assets: [] });
+assert(calculateClaims({ centsPerHour: 70, carCentsPerKm: 88, dayLogs: Object.values(wfhYear(13, 7.6).dayLogs), expenses: [] }).wfhHours === 98.8, "13 days of 7.6 hours is 98.8 hours");
+assert(shortHours.find((badge) => badge.id === "wfh-50-hrs")?.unlocked === true, "98.8 hours unlocks the 50 hour pin");
+assert(shortHours.find((badge) => badge.id === "wfh-100-aud")?.unlocked === false, "98.8 hours does not unlock the 100 hour pin");
+assert(shortHours.find((badge) => badge.id === "wfh-100-aud")?.progress === "98.8 / 100 h", "the 100 hour pin shows hours still to go");
+assert(shortHours.find((badge) => badge.id === "wfh-100-aud")?.label === "100 WFH Hrs", "the old dollar pin is now an hours pin");
+const fullHours = evaluateBadges({ year: receiptYear, data: wfhYear(14, 7.6), assets: [] });
+assert(fullHours.find((badge) => badge.id === "wfh-100-aud")?.unlocked === true, "106.4 hours unlocks the 100 hour pin");
+assert(fullHours.find((badge) => badge.id === "wfh-100-hrs")?.unlocked === true, "106.4 hours also unlocks the core 100 hour badge");
+const actualHours = evaluateBadges({
+  year: receiptYear,
+  data: {
+    ...wfhYear(14, 7.6),
+    wfhMethod: "actual",
+    expenses: [{ id: "power", date: "2025-08-02", amount: 420, category: "energy", description: "Power", merchant: "", paymentMethod: "card", notes: "", dgrConfirmed: false, isEquipment: false, workUsePercent: 50, kilometres: null, vehicle: "", receiptId: null }],
+  },
+  assets: [],
+});
+assert(actualHours.find((badge) => badge.id === "wfh-100-aud")?.unlocked === true, "an actual-costs year unlocks the 100 hour pin from hours");
+const cheapActual = evaluateBadges({
+  year: receiptYear,
+  data: {
+    dayLogs: { "2025-08-01": { date: "2025-08-01", mode: "wfh", hours: 10, notes: "", receiptMarker: false } },
+    expenses: [{ id: "power", date: "2025-08-02", amount: 420, category: "energy", description: "Power", merchant: "", paymentMethod: "card", notes: "", dgrConfirmed: false, isEquipment: false, workUsePercent: 50, kilometres: null, vehicle: "", receiptId: null }],
+    wfhMethod: "actual",
+    carMethod: "cents",
+  },
+  assets: [],
+});
+assert(cheapActual.find((badge) => badge.id === "wfh-100-aud")?.unlocked === false, "a $210 running-cost claim does not unlock the 100 hour pin");
+const keptReceipt = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  settings: { defaultWfhHours: 7.6 },
+  assets: [{ ...sampleAsset(), receiptId: "asset-file" }],
+  years: { "2025-26": { dayLogs: [], expenses: [], backupDownloadedOn: "2026-06-30" } },
+});
+assert(keptReceipt.ok && keptReceipt.data.assets[0]?.receiptId === "asset-file" && keptReceipt.data.years["2025-26"].backupDownloadedOn === "2026-06-30", "an asset receipt and a backup date round-trip");
+const gearTotals = summariseGear([sampleAsset()], "2025-07-01");
+assert(gearTotals.gearCents === 200000 && gearTotals.activeCents === 50000 && gearTotals.futureCents === 150000 && !gearTotals.futureSetByLogbook, "gear totals use the purchase price, this year's claim, and later years");
+const logbookGear = summariseGear([sampleAsset({ logbookCar: true })], "2025-07-01", { applies: true, share: 0.1 });
+assert(logbookGear.activeCents === 5000 && logbookGear.futureCents === 0 && logbookGear.futureSetByLogbook, "a logbook car leaves later years to the logbook");
 const diminishing = depreciationSchedule(sampleAsset({ method: "diminishing-value" }));
 assert(diminishing[0]?.claimCents === 100000, "diminishing value is $1,000 in the first full year");
 const partial = depreciationSchedule(sampleAsset({ method: "diminishing-value", purchased: "2026-01-01" }));

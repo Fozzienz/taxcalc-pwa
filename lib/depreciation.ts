@@ -110,6 +110,29 @@ export function assetYearClaim(
   return Math.round(row.declineCents * car.share);
 }
 
+/** Purchase price, this year's claim, and the work share of later years. */
+export function summariseGear(
+  assets: readonly DepreciatingAsset[],
+  yearStart: string,
+  car?: { applies: boolean; share: number | null },
+): { gearCents: number; activeCents: number; futureCents: number; futureSetByLogbook: boolean } {
+  let gearCents = 0;
+  let activeCents = 0;
+  let futureCents = 0;
+  let futureSetByLogbook = false;
+  for (const asset of assets) {
+    gearCents += toCents(asset.cost);
+    activeCents += assetYearClaim(asset, yearStart, car);
+    const later = depreciationSchedule(asset).filter((row) => row.start > yearStart);
+    if (asset.logbookCar) {
+      if (later.length > 0) futureSetByLogbook = true;
+      continue;
+    }
+    futureCents += later.reduce((sum, row) => sum + row.claimCents, 0);
+  }
+  return { gearCents, activeCents, futureCents, futureSetByLogbook };
+}
+
 export function summariseDecline(
   assets: readonly DepreciatingAsset[],
   year: { start: string },

@@ -25,6 +25,9 @@ function receiptIds(state: AppState): string[] {
       if (expense.receiptId) ids.push(expense.receiptId);
     }
   }
+  for (const asset of state.assets ?? []) {
+    if (asset.receiptId) ids.push(asset.receiptId);
+  }
   return ids;
 }
 

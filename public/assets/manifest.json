@@ -81,8 +81,8 @@
       "id": "wfh-100-aud",
       "tier": "mini",
       "category": "wfh",
-      "label": "$100 WFH",
-      "rule": "estimatedWfhDeductionAud >= 100",
+      "label": "100 WFH Hrs",
+      "rule": "totalWfhHours >= 100",
       "file": "badges/wfh-100-aud.svg",
       "includedInZip": true
     },

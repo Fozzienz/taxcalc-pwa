@@ -1,10 +1,11 @@
 import { receiptKind } from "@/lib/receiptImage";
-import { categoryById, type Expense } from "@/lib/types";
+import { categoryById, type DepreciatingAsset, type Expense } from "@/lib/types";
 import { toCents } from "@/lib/money";
 
 const STEM_LIMIT = 80;
 
-type NamedExpense = Expense & { receiptImage?: string };
+type NamedExpense = Expense & { receiptImage?: string; categoryLabel?: string };
+type NamedAsset = DepreciatingAsset & { receiptImage?: string };
 
 function clean(value: string): string {
   return value
@@ -27,7 +28,7 @@ function amountToken(expense: NamedExpense): string {
 function middle(expense: NamedExpense): string {
   const supplier = clean(expense.merchant);
   const description = clean(expense.description);
-  const category = clean(categoryById(expense.category).label);
+  const category = clean(expense.categoryLabel ?? categoryById(expense.category).label);
   if (!supplier && !description) {
     const shortId = (expense.receiptId ?? "file").replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "file";
     return category ? `${category}_Receipt_${shortId}` : `Receipt_${shortId}`;
@@ -55,8 +56,29 @@ export function receiptExtension(dataUrl: string): string {
 }
 
 /** Same path for the zip, the Excel link, and a later restore. Keyed by receipt id. */
-export function receiptExportPaths(expenses: readonly NamedExpense[]): Record<string, string> {
-  const ready = expenses.filter((expense) => expense.receiptId && expense.receiptImage && receiptKind(expense.receiptImage));
+function assetAsNamed(asset: NamedAsset): NamedExpense {
+  return {
+    id: asset.id,
+    date: asset.purchased,
+    amount: asset.cost,
+    category: "other",
+    categoryLabel: "Asset",
+    description: asset.description,
+    merchant: "",
+    paymentMethod: "other",
+    notes: asset.notes,
+    dgrConfirmed: false,
+    isEquipment: true,
+    workUsePercent: asset.workUsePercent,
+    kilometres: null,
+    vehicle: "",
+    receiptId: asset.receiptId ?? null,
+    ...(asset.receiptImage ? { receiptImage: asset.receiptImage } : {}),
+  };
+}
+
+export function receiptExportPaths(expenses: readonly NamedExpense[], assets: readonly NamedAsset[] = []): Record<string, string> {
+  const ready = [...expenses, ...assets.map(assetAsNamed)].filter((expense) => expense.receiptId && expense.receiptImage && receiptKind(expense.receiptImage));
   const groups = new Map<string, NamedExpense[]>();
   for (const expense of ready) {
     const stem = stemFor(expense);

@@ -293,6 +293,262 @@ main[data-section] .panel {
   transform-origin: center;
 }
 
+@keyframes deductaroo-gear-sweep {
+  from {
+    box-shadow: inset 3px 0 0 var(--mint);
+  }
+  to {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mint) 55%, transparent);
+  }
+}
+
+.deductaroo-gear-equipped {
+  animation: deductaroo-gear-sweep 0.7s ease-out;
+}
+
+@keyframes deductaroo-achievement-overlay {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes deductaroo-achievement-toast {
+  from {
+    opacity: 0;
+    transform: translateY(1.1rem) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes deductaroo-achievement-badge {
+  0% {
+    opacity: 0;
+    transform: scale(0.28) rotate(-12deg);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.16) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes deductaroo-achievement-glow {
+  0% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  55% {
+    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--gold) 70%, transparent));
+  }
+  100% {
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 40%, transparent));
+  }
+}
+
+@keyframes deductaroo-confetti {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), 112vh, 0) rotate(var(--spin));
+  }
+}
+
+@keyframes deductaroo-firework {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  16% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes deductaroo-spark {
+  0% {
+    opacity: 0;
+    height: 0.3rem;
+  }
+  18% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    height: 2.6rem;
+  }
+}
+
+@keyframes deductaroo-popper {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes deductaroo-streamer {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) rotate(var(--angle)) scaleY(0.2);
+  }
+  16% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -11rem) rotate(var(--angle)) scaleY(1);
+  }
+}
+
+.deductaroo-achievement-overlay {
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+  backdrop-filter: blur(8px);
+  animation: deductaroo-achievement-overlay 0.28s ease-out;
+}
+
+.deductaroo-achievement-toast {
+  animation: deductaroo-achievement-toast 0.5s cubic-bezier(0.2, 0.9, 0.2, 1);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent),
+    0 0 48px -12px color-mix(in srgb, var(--gold) 55%, transparent),
+    0 28px 50px -28px color-mix(in srgb, var(--paper) 45%, transparent);
+}
+
+.deductaroo-achievement-glow {
+  animation: deductaroo-achievement-glow 0.7s ease-out;
+}
+
+.deductaroo-achievement-badge {
+  animation: deductaroo-achievement-badge 0.62s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+.deductaroo-confetti {
+  position: absolute;
+  top: -1.2rem;
+  width: 0.62rem;
+  height: 1.05rem;
+  border-radius: 0.14rem;
+  animation-name: deductaroo-confetti;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.deductaroo-confetti-wide {
+  width: 1.05rem;
+  height: 0.52rem;
+  border-radius: 999px;
+}
+
+.deductaroo-firework {
+  position: absolute;
+  width: 11rem;
+  height: 11rem;
+  margin-left: -5.5rem;
+  margin-top: -5.5rem;
+  animation: deductaroo-firework 1.7s ease-out both;
+}
+
+.deductaroo-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.34rem;
+  margin-left: -0.17rem;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  transform-origin: center 4.8rem;
+  animation: deductaroo-spark 1.55s ease-out both;
+}
+
+.deductaroo-popper {
+  position: absolute;
+  bottom: 10%;
+  width: 7.5rem;
+  height: 11rem;
+  animation: deductaroo-popper 2.2s ease-out both;
+}
+
+.deductaroo-popper-left {
+  left: 8%;
+  transform: rotate(-28deg);
+}
+
+.deductaroo-popper-right {
+  right: 8%;
+  transform: rotate(28deg);
+}
+
+.deductaroo-popper-cone {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  margin-left: -1.7rem;
+  border-left: 1.7rem solid transparent;
+  border-right: 1.7rem solid transparent;
+  border-bottom: 5.4rem solid var(--gold);
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--gold) 50%, transparent));
+}
+
+.deductaroo-popper-cone::after {
+  content: "";
+  position: absolute;
+  left: -1.95rem;
+  top: 4.55rem;
+  width: 3.9rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--rose);
+}
+
+.deductaroo-streamer {
+  position: absolute;
+  left: 50%;
+  top: 1.6rem;
+  width: 0.38rem;
+  border-radius: 999px;
+  transform-origin: center bottom;
+  animation: deductaroo-streamer 1.7s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

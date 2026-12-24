@@ -112,7 +112,7 @@ export function buildTaxTrackWorkbook(
       ["=== DEDUCTAROO ==="],
       ["=== ASSETS & DEPRECIATION ==="],
       ["Description", "First used", "Cost", "Effective life (years)", "Method", "Work use %", "Days held", "Decline in value (AUD)", "Receipt"],
-      ...report.assetRows.map((row) => [row.description, row.purchased, row.costLabel, row.life, row.method, row.workUse, row.daysHeld, row.claimAud, row.receiptStatus]),
+      ...report.assetRows.map((row) => [row.description, row.purchased, row.costLabel, row.life, row.method, row.workUse, row.daysHeld, row.claimAud, row.receiptPath || row.receiptStatus]),
     ];
     XLSX.utils.book_append_sheet(wb, sheet(assetSheet, [28, 14, 14, 22, 22, 14, 12, 22, 16]), "Assets & Depreciation");
   }

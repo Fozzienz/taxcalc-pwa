@@ -31,6 +31,14 @@ export type CarCostKind = "fuel" | "registration" | "insurance" | "service" | "o
 
 export type TripPurpose = "work" | "self-education";
 
+export interface TripPreset {
+  id: string;
+  label: string;
+  kilometres: number;
+  vehicle: string;
+  purpose: TripPurpose;
+}
+
 export interface CarLogbook {
   /** First day of the 12 continuous weeks. */
   started: string;
@@ -128,6 +136,8 @@ export interface DepreciatingAsset {
   notes: string;
   /** This asset is the car. The year's logbook sets the work use. */
   logbookCar?: boolean;
+  /** Key for a receipt kept in this browser. Missing or null when no file is attached. */
+  receiptId?: string | null;
 }
 export interface RentalProperty {
   id: string;
@@ -153,6 +163,10 @@ export interface YearData {
   /** Missing means cents per kilometre. Chosen for this income year. */
   carMethod?: CarMethod;
   logbook?: CarLogbook;
+  /** Missing means the monthly working-from-home goal is off. */
+  wfhMonthlyGoalHours?: number;
+  /** Day a zip of this income year was downloaded. Missing means none yet. */
+  backupDownloadedOn?: string;
 }
 
 export interface AppState {
@@ -168,6 +182,8 @@ export interface AppState {
     holidayState?: AustralianState;
     /** Missing means on. Tracks, streaks, and badges follow this. */
     gamificationEnabled?: boolean;
+    /** Saved trips for one-tap logging. Missing means none. */
+    tripPresets?: TripPreset[];
   };
   properties?: RentalProperty[];
   assets?: DepreciatingAsset[];

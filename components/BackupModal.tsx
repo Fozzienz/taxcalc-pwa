@@ -15,12 +15,14 @@ export function BackupModal({
   onClose,
   onReset,
   onDismissNotice,
+  onDownloaded,
 }: {
   state: AppState;
   notice: string | null;
   onClose: () => void;
   onReset: () => void;
   onDismissNotice: () => void;
+  onDownloaded: (yearId: YearId) => void;
 }) {
   const years = visibleFinancialYears();
   const [yearId, setYearId] = useState<YearId>(years.some((year) => year.id === state.activeYear) ? state.activeYear : years[0].id);
@@ -38,6 +40,7 @@ export function BackupModal({
     setStatus(null);
     try {
       const filename = await downloadBackup(state, yearId);
+      onDownloaded(yearId);
       setStatus(`Downloaded ${filename}`);
     } catch {
       setError("The backup could not be built. Try the export again.");

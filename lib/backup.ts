@@ -15,6 +15,7 @@ import type {
   RentalCategory,
   RentalExpense,
   RentalProperty,
+  TripPreset,
   TripPurpose,
   WfhMethod,
   WorkMode,
@@ -37,6 +38,12 @@ export interface BackupExpense extends Expense {
   receiptFile?: string;
 }
 
+export interface BackupAsset extends DepreciatingAsset {
+  receiptImage?: string;
+  /** Path inside a zip. The app does not store this on the device. */
+  receiptFile?: string;
+}
+
 export interface BackupYear {
   dayLogs: DayLog[];
   expenses: BackupExpense[];
@@ -44,6 +51,8 @@ export interface BackupYear {
   wfhMethod?: WfhMethod;
   carMethod?: CarMethod;
   logbook?: CarLogbook;
+  wfhMonthlyGoalHours?: number;
+  backupDownloadedOn?: string;
 }
 
 /** Keeps the year's methods and logbook when receipt files are attached or stored. */
@@ -61,9 +70,9 @@ export interface BackupFile {
   exportedAt?: string;
   note?: string;
   activeYear: YearId;
-  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState; gamificationEnabled: boolean };
+  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState; gamificationEnabled: boolean; tripPresets?: TripPreset[] };
   properties: RentalProperty[];
-  assets: DepreciatingAsset[];
+  assets: BackupAsset[];
   years: Record<YearId, BackupYear>;
 }
 
@@ -147,6 +156,8 @@ export function stateToBackup(state: AppState, exportedAt?: string): BackupFile 
       wfhMethod: data.wfhMethod === "actual" ? "actual" : "fixed",
       carMethod: data.carMethod === "logbook" ? "logbook" : "cents",
       ...(data.logbook ? { logbook: data.logbook } : {}),
+      ...(typeof data.wfhMonthlyGoalHours === "number" ? { wfhMonthlyGoalHours: data.wfhMonthlyGoalHours } : {}),
+      ...(data.backupDownloadedOn ? { backupDownloadedOn: data.backupDownloadedOn } : {}),
     };
   }
   return {
@@ -161,6 +172,7 @@ export function stateToBackup(state: AppState, exportedAt?: string): BackupFile 
       workDays: normalWorkDays(state.settings.workDays) ?? [...DEFAULT_WORK_DAYS],
       holidayState: isAustralianState(state.settings.holidayState) ? state.settings.holidayState : "QLD",
       gamificationEnabled: state.settings.gamificationEnabled !== false,
+      ...(state.settings.tripPresets && state.settings.tripPresets.length > 0 ? { tripPresets: state.settings.tripPresets.map((preset) => ({ ...preset })) } : {}),
     },
     properties: [...(state.properties ?? [])].sort((a, b) => a.address.localeCompare(b.address) || a.id.localeCompare(b.id)),
     assets: [...(state.assets ?? [])].sort((a, b) => a.purchased.localeCompare(b.purchased) || a.description.localeCompare(b.description)),
@@ -205,6 +217,8 @@ export function backupToState(file: BackupFile): AppState {
       wfhMethod: source.wfhMethod === "actual" ? "actual" : "fixed",
       carMethod: source.carMethod === "logbook" ? "logbook" : "cents",
       ...(source.logbook ? { logbook: source.logbook } : {}),
+      ...(typeof source.wfhMonthlyGoalHours === "number" ? { wfhMonthlyGoalHours: source.wfhMonthlyGoalHours } : {}),
+      ...(source.backupDownloadedOn ? { backupDownloadedOn: source.backupDownloadedOn } : {}),
     };
   }
   return {
@@ -216,9 +230,13 @@ export function backupToState(file: BackupFile): AppState {
       workDays: [...file.settings.workDays],
       holidayState: isAustralianState(file.settings.holidayState) ? file.settings.holidayState : "QLD",
       gamificationEnabled: file.settings.gamificationEnabled !== false,
+      ...(file.settings.tripPresets && file.settings.tripPresets.length > 0 ? { tripPresets: file.settings.tripPresets.map((preset) => ({ ...preset })) } : {}),
     },
     properties: file.properties.map((property) => ({ ...property })),
-    assets: (file.assets ?? []).map((asset) => ({ ...asset })),
+    assets: (file.assets ?? []).map((asset) => {
+      const { receiptImage: _image, receiptFile: _file, ...rest } = asset;
+      return { ...rest, receiptId: rest.receiptId ?? null };
+    }),
     years,
   };
 }
@@ -256,6 +274,12 @@ export function mergeBackups(current: BackupFile, incoming: BackupFile): BackupF
       ...((incoming.years[year.id].logbook ?? current.years[year.id].logbook)
         ? { logbook: incoming.years[year.id].logbook ?? current.years[year.id].logbook }
         : {}),
+      ...((incoming.years[year.id].wfhMonthlyGoalHours ?? current.years[year.id].wfhMonthlyGoalHours) != null
+        ? { wfhMonthlyGoalHours: incoming.years[year.id].wfhMonthlyGoalHours ?? current.years[year.id].wfhMonthlyGoalHours }
+        : {}),
+      ...((incoming.years[year.id].backupDownloadedOn ?? current.years[year.id].backupDownloadedOn)
+        ? { backupDownloadedOn: incoming.years[year.id].backupDownloadedOn ?? current.years[year.id].backupDownloadedOn }
+        : {}),
     };
   }
   const properties = new Map((current.properties ?? []).map((property) => [property.id, property]));
@@ -273,11 +297,76 @@ export function mergeBackups(current: BackupFile, incoming: BackupFile): BackupF
       workDays: [...incoming.settings.workDays],
       holidayState: isAustralianState(incoming.settings.holidayState) ? incoming.settings.holidayState : isAustralianState(current.settings.holidayState) ? current.settings.holidayState : "QLD",
       gamificationEnabled: incoming.settings.gamificationEnabled !== false,
+      ...((incoming.settings.tripPresets ?? current.settings.tripPresets)?.length
+        ? { tripPresets: (incoming.settings.tripPresets ?? current.settings.tripPresets ?? []).map((preset) => ({ ...preset })) }
+        : {}),
     },
     properties: [...properties.values()].sort((a, b) => a.address.localeCompare(b.address) || a.id.localeCompare(b.id)),
     assets: [...assets.values()].sort((a, b) => a.purchased.localeCompare(b.purchased) || a.description.localeCompare(b.description)),
     years,
   };
+}
+
+function validateMonthlyGoal(value: unknown, year: FinancialYear, errors: string[]): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 200) {
+    push(errors, `${year.label} monthly working-from-home goal must be from 0.1 to 200 hours.`);
+    return undefined;
+  }
+  if (Math.abs(value * 10 - Math.round(value * 10)) > 1e-6) {
+    push(errors, `${year.label} monthly working-from-home goal must be in tenths of an hour.`);
+    return undefined;
+  }
+  return Math.round(value * 10) / 10;
+}
+
+function validateTripPresets(value: unknown, errors: string[]): TripPreset[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    push(errors, "Saved trips must be a list.");
+    return [];
+  }
+  if (value.length > 20) push(errors, "There are too many saved trips.");
+  const presets: TripPreset[] = [];
+  const seen = new Set<string>();
+  value.forEach((item, index) => {
+    const label = `Saved trip ${index + 1}`;
+    if (!isRecord(item)) {
+      push(errors, `${label} could not be read.`);
+      return;
+    }
+    const id = readBoundedString(item.id, 80);
+    const name = readBoundedString(item.label, 40);
+    const vehicle = typeof item.vehicle === "string" ? item.vehicle.trim() : "";
+    if (!id || seen.has(id)) {
+      push(errors, `${label} needs its own id.`);
+      return;
+    }
+    if (!name) {
+      push(errors, `${label} needs a short name.`);
+      return;
+    }
+    if (typeof item.kilometres !== "number" || !Number.isFinite(item.kilometres) || item.kilometres <= 0 || item.kilometres > 20_000) {
+      push(errors, `${label} needs work kilometres greater than zero.`);
+      return;
+    }
+    const hundredths = Math.round(item.kilometres * 100);
+    if (Math.abs(item.kilometres * 100 - hundredths) > 0.001) {
+      push(errors, `${label} kilometres must use two decimal places.`);
+      return;
+    }
+    if (vehicle.length > 80) {
+      push(errors, `${label} vehicle name is too long.`);
+      return;
+    }
+    if (item.purpose !== "work" && item.purpose !== "self-education") {
+      push(errors, `${label} needs work or self-education.`);
+      return;
+    }
+    seen.add(id);
+    presets.push({ id, label: name, kilometres: hundredths / 100, vehicle, purpose: item.purpose });
+  });
+  return presets;
 }
 
 function readBoundedString(value: unknown, max: number): string | null {
@@ -632,7 +721,7 @@ function validateRentalExpenses(value: unknown, year: FinancialYear, propertyIds
   return expenses;
 }
 
-function validateAssets(value: unknown, errors: string[]): DepreciatingAsset[] {
+function validateAssets(value: unknown, errors: string[]): BackupAsset[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) {
     push(errors, "Depreciating assets must be a list.");
@@ -697,6 +786,23 @@ function validateAssets(value: unknown, errors: string[]): DepreciatingAsset[] {
       push(errors, `${label} has a car flag DeductaRoo cannot read.`);
       return;
     }
+    let receiptId: string | null = null;
+    if (item.receiptId !== undefined && item.receiptId !== null) {
+      if (typeof item.receiptId !== "string" || item.receiptId.length > 80 || !/^[\w.-]+$/.test(item.receiptId)) {
+        push(errors, `${label} has a receipt id DeductaRoo cannot use.`);
+        return;
+      }
+      receiptId = item.receiptId;
+    }
+    let receiptImage: string | undefined;
+    if (item.receiptImage !== undefined && item.receiptImage !== null) {
+      if (!isReceiptFile(item.receiptImage)) {
+        push(errors, `${label} has a receipt file that is not a JPEG photo, PDF, or Word document.`);
+        return;
+      }
+      receiptImage = item.receiptImage;
+      receiptId = receiptId ?? createId();
+    }
     assets.push({
       id,
       description,
@@ -707,6 +813,8 @@ function validateAssets(value: unknown, errors: string[]): DepreciatingAsset[] {
       method,
       notes,
       ...(item.logbookCar ? { logbookCar: true } : {}),
+      ...(receiptId ? { receiptId } : {}),
+      ...(receiptImage ? { receiptImage } : {}),
     });
   });
   return assets;
@@ -785,6 +893,7 @@ export function validateBackup(value: unknown): ValidationResult {
     if (typeof value.settings.gamificationEnabled !== "boolean") push(errors, "The achievements switch must be on or off.");
     else gamificationEnabled = value.settings.gamificationEnabled;
   }
+  const tripPresets = validateTripPresets(isRecord(value.settings) ? value.settings.tripPresets : undefined, errors);
 
   const properties = validateProperties(value.properties, errors);
   const assets = validateAssets(value.assets, errors);
@@ -821,6 +930,13 @@ export function validateBackup(value: unknown): ValidationResult {
       else carMethod = raw.carMethod;
     }
     const logbook = validateLogbook(raw.logbook, year, errors);
+    const wfhMonthlyGoalHours = validateMonthlyGoal(raw.wfhMonthlyGoalHours, year, errors);
+    let backupDownloadedOn: string | undefined;
+    if (raw.backupDownloadedOn !== undefined && raw.backupDownloadedOn !== null) {
+      if (typeof raw.backupDownloadedOn !== "string" || !isRealIsoDate(raw.backupDownloadedOn)) {
+        push(errors, `${year.label} has a backup date DeductaRoo cannot read.`);
+      } else backupDownloadedOn = raw.backupDownloadedOn;
+    }
     years[year.id] = {
       dayLogs: validateDays(raw.dayLogs, year, errors),
       expenses: validateExpenses(raw.expenses, year, errors),
@@ -828,6 +944,8 @@ export function validateBackup(value: unknown): ValidationResult {
       wfhMethod,
       carMethod,
       ...(logbook ? { logbook } : {}),
+      ...(wfhMonthlyGoalHours != null ? { wfhMonthlyGoalHours } : {}),
+      ...(backupDownloadedOn ? { backupDownloadedOn } : {}),
     };
   }
 
@@ -839,7 +957,7 @@ export function validateBackup(value: unknown): ValidationResult {
       version: 1,
       ...(typeof value.exportedAt === "string" ? { exportedAt: value.exportedAt } : {}),
       activeYear,
-      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, gamificationEnabled },
+      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, gamificationEnabled, ...(tripPresets.length > 0 ? { tripPresets } : {}) },
       properties,
       assets,
       years,
@@ -870,8 +988,8 @@ export async function downloadBackup(state: AppState, yearId: YearId = state.act
   const options = {
     rentals: state.settings.rentalProperties === true,
     properties: state.properties ?? [],
-    assets: state.assets ?? [],
-    receiptPaths: receiptExportPaths(imaged),
+    assets: file.assets ?? state.assets ?? [],
+    receiptPaths: receiptExportPaths(imaged, file.assets ?? []),
   };
   const data = {
     ...source,

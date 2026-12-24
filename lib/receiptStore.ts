@@ -104,11 +104,21 @@ export async function installReceiptImages(file: BackupFile, mode: "merge" | "re
     }
     years[year.id] = backupYearWithExpenses(file.years[year.id], expenses);
   }
-  return { ...file, years };
+  const assets = [];
+  for (const asset of file.assets ?? []) {
+    const { receiptImage, ...rest } = asset;
+    let receiptId = rest.receiptId ?? null;
+    if (receiptImage) {
+      receiptId = receiptId ?? createId();
+      await putReceipt(receiptId, receiptImage);
+    }
+    assets.push({ ...rest, receiptId });
+  }
+  return { ...file, years, assets };
 }
 
 /** Loads each stored file so an export can name it. */
-export async function attachReceiptImages<T extends { receiptId: string | null }>(expenses: readonly T[]): Promise<Array<T & { receiptImage?: string }>> {
+export async function attachReceiptImages<T extends { receiptId?: string | null }>(expenses: readonly T[]): Promise<Array<T & { receiptImage?: string }>> {
   const imaged = [];
   for (const expense of expenses) {
     if (!expense.receiptId) {
@@ -136,5 +146,14 @@ export async function withReceiptImages(file: BackupFile): Promise<BackupFile> {
     }
     years[year.id] = backupYearWithExpenses(file.years[year.id], expenses);
   }
-  return { ...file, years };
+  const assets = [];
+  for (const asset of file.assets ?? []) {
+    if (!asset.receiptId) {
+      assets.push(asset);
+      continue;
+    }
+    const receiptImage = await getReceipt(asset.receiptId);
+    assets.push(receiptImage ? { ...asset, receiptImage } : asset);
+  }
+  return { ...file, years, assets };
 }

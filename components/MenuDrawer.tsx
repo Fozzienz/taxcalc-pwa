@@ -65,6 +65,7 @@ export function MenuDrawer({
   onRentals,
   achievementsEnabled,
   onAchievements,
+  onOpenAchievements,
   standardHours,
   yearLabel,
   yearWfhDays,
@@ -88,6 +89,7 @@ export function MenuDrawer({
   onRentals: (enabled: boolean) => void;
   achievementsEnabled: boolean;
   onAchievements: (enabled: boolean) => void;
+  onOpenAchievements: () => void;
   standardHours: number;
   yearLabel: string;
   yearWfhDays: number;
@@ -319,6 +321,21 @@ export function MenuDrawer({
                 {achievementsEnabled ? "On" : "Off"}
               </span>
             </button>
+            {achievementsEnabled ? (
+              <button
+                type="button"
+                onClick={onOpenAchievements}
+                className="flex w-full items-center justify-between rounded-lg border border-line bg-ink/40 px-3 py-2.5 text-left transition hover:border-mint/40"
+              >
+                <span>
+                  <span className="block text-sm font-semibold">Badges</span>
+                  <span className="mt-0.5 block text-xs text-fog">This year's core achievements and milestone pins</span>
+                </span>
+                <span className="text-mint" aria-hidden>
+                  ›
+                </span>
+              </button>
+            ) : null}
           </MenuSection>
           <button
             type="button"
