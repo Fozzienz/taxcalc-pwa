@@ -1,5 +1,6 @@
 import type { FinancialYear } from "@/lib/ato-rules";
 import { FIXED_RATE_INCLUDES } from "@/lib/ato-rules";
+import { atoOfficial, atoPill, RENTAL_SECTION, type AtoQuestion } from "@/lib/atoMyTaxMap";
 import { calculateClaims, type ClaimFigures } from "@/lib/calculations";
 import { formatLongDate, formatPeriod } from "@/lib/dates";
 import { formatCents, formatHours, formatWholeDollars, toCents, wholeDollarsFromCents } from "@/lib/money";
@@ -26,12 +27,28 @@ export interface SummaryBlock {
   notes: string[];
   /** False when there is nothing to enter, and no hours or rental income to keep. */
   shown: boolean;
+  /** Empty for rentals, which sit on the supplementary section. */
+  atoQuestion: AtoQuestion | "";
+  myTaxSection: string;
+  /** Short pill for the Summary screen. */
+  pill: string;
+  /** Full ATO name, for a tooltip. */
+  pillTitle: string;
+}
+
+export interface AtoRollupRow {
+  question: AtoQuestion;
+  section: string;
+  dollars: number;
+  detail: string;
 }
 
 export interface SummaryModel {
   wfhMethod: WfhMethod;
   totalDollars: number;
   blocks: SummaryBlock[];
+  atoRollup: AtoRollupRow[];
+  atoRollupNote: string;
   exclusionTitle: string;
   exclusionRows: string[];
   footnotes: string[];
@@ -51,6 +68,30 @@ function assetLine(expense: Expense): string {
 
 function formatMoneySafe(expense: Expense): string {
   return formatCents(toCents(expense.amount));
+}
+
+function labelled(question: AtoQuestion): Pick<SummaryBlock, "atoQuestion" | "myTaxSection" | "pill" | "pillTitle"> {
+  return {
+    atoQuestion: question,
+    myTaxSection: atoOfficial(question),
+    pill: atoPill(question),
+    pillTitle: `${question} · ${atoOfficial(question)}`,
+  };
+}
+
+function rentalLabel(): Pick<SummaryBlock, "atoQuestion" | "myTaxSection" | "pill" | "pillTitle"> {
+  return {
+    atoQuestion: "",
+    myTaxSection: RENTAL_SECTION,
+    pill: RENTAL_SECTION,
+    pillTitle: "Rental income and expenses go on the supplementary section of the return, not D1–D10.",
+  };
+}
+
+function joinParts(parts: Array<{ label: string; dollars: number }>): string {
+  const shown = parts.filter((part) => part.dollars > 0);
+  if (shown.length < 2) return "";
+  return shown.map((part) => `${part.label} ${formatWholeDollars(part.dollars)}`).join(" + ");
 }
 
 export function buildSummary(
@@ -79,8 +120,13 @@ export function buildSummary(
   const hasCarCosts = data.expenses.some((expense) => isCarCost(expense));
   const rental = summariseRentals(data.rentalExpenses ?? [], options.properties ?? []);
   const carShare = { applies: carMethod === "logbook", share: logbook?.ready ? logbook.share : null };
-  const decline = summariseDecline(options.assets ?? [], year, carShare);
-  const logbookCars = (options.assets ?? []).filter((asset) => asset.logbookCar);
+  const assets = options.assets ?? [];
+  const logbookCars = assets.filter((asset) => asset.logbookCar);
+  const studyAssets = assets.filter((asset) => asset.selfEducation && !asset.logbookCar);
+  const workAssets = assets.filter((asset) => !asset.logbookCar && !asset.selfEducation);
+  const carDecline = summariseDecline(logbookCars, year, carShare);
+  const studyDecline = summariseDecline(studyAssets, year, carShare);
+  const decline = summariseDecline(workAssets, year, carShare);
   const homeDollars = wholeDollarsFromCents(wfhMethod === "actual" ? figures.runningCents : figures.wfhCents);
   const totalDollars =
     homeDollars +
@@ -92,13 +138,16 @@ export function buildSummary(
     figures.travel.wholeDollars +
     figures.taxAffairs.wholeDollars +
     (options.rentals ? rental.dollars : 0) +
-    ((options.assets ?? []).length > 0 ? decline.dollars : 0);
+    (workAssets.length > 0 ? decline.dollars : 0) +
+    (logbookCars.length > 0 ? carDecline.dollars : 0) +
+    (studyAssets.length > 0 ? studyDecline.dollars : 0);
 
   const blocks: SummaryBlock[] = [
     {
       id: "wfh",
       title: "Working from home",
       kicker: wfhMethod === "actual" ? "Other work-related expenses · actual cost method" : "Other work-related expenses · fixed rate method",
+      ...labelled("D5"),
       shown: homeDollars > 0 || figures.wfhHours > 0,
       rows:
         wfhMethod === "actual"
@@ -133,7 +182,8 @@ export function buildSummary(
     {
       id: "clothing",
       title: "Clothing, laundry and dry-cleaning",
-      kicker: "Work-related clothing expenses",
+      kicker: "Work-related clothing, laundry and dry-cleaning expenses",
+      ...labelled("D3"),
       shown: clothing.dollars > 0,
       rows: [
         { label: "Clothing and uniforms", value: formatCents(figures.clothing.cents), cents: figures.clothing.cents },
@@ -151,6 +201,7 @@ export function buildSummary(
       id: "donations",
       title: "Gifts or donations",
       kicker: "Deductible gift recipients",
+      ...labelled("D9"),
       shown: figures.donations.wholeDollars > 0,
       rows: [
         { label: "Confirmed DGR gifts", value: formatCents(figures.donations.cents), cents: figures.donations.cents },
@@ -162,6 +213,7 @@ export function buildSummary(
       id: "education",
       title: "Self-education expenses",
       kicker: "Current work only",
+      ...labelled("D4"),
       shown: figures.selfEducation.wholeDollars > 0,
       rows: [
         { label: "Claimable self-education", value: formatCents(figures.selfEducation.cents), cents: figures.selfEducation.cents },
@@ -169,13 +221,14 @@ export function buildSummary(
       ],
       notes: [
         "The study must relate to your current work. HELP and HECS repayments are not deductible.",
-        "Equipment over $300 is listed with depreciating assets and is not in this figure.",
+        "Equipment over $300 is listed with depreciating assets. Tick Used for self-education on that asset so its decline in value goes in D4.",
       ],
     },
     {
       id: "other",
       title: "Other work expenses",
       kicker: wfhMethod === "actual" ? "Other work-related expenses, excluding home running costs" : "Other work-related expenses, excluding the fixed rate",
+      ...labelled("D5"),
       shown: otherWork.dollars > 0,
       rows: [
         { label: "Tools and equipment, $300 or under", value: formatCents(figures.tools.cents), cents: figures.tools.cents },
@@ -184,7 +237,7 @@ export function buildSummary(
         { label: "Enter", value: formatWholeDollars(otherWork.dollars), strong: true },
       ],
       notes: [
-        "This is separate from the working-from-home figure. If myTax has one box for all other work-related expenses, add the two whole-dollar amounts together.",
+        "This is separate from the working-from-home figure. D5 is one box: add this whole-dollar amount to working from home and to any decline in value that belongs in D5.",
       ],
     },
     ...(logbook && (hasCarTrips || hasCarCosts || data.logbook?.started)
@@ -193,6 +246,7 @@ export function buildSummary(
             id: "car",
             title: "Work-related car expenses",
             kicker: "Logbook",
+            ...labelled("D1"),
             shown: hasCarTrips || hasCarCosts,
             rows: [
               { label: "Kilometres logged", value: `${formatKilometres(logbook.workKilometres)} km`, fold: true },
@@ -219,6 +273,7 @@ export function buildSummary(
               id: "car",
               title: "Work-related car expenses",
               kicker: "Cents per kilometre",
+              ...labelled("D1"),
               shown: true,
               rows: [
                 { label: "Kilometres logged", value: `${formatKilometres(car.kilometres)} km`, fold: true },
@@ -246,6 +301,7 @@ export function buildSummary(
       id: "travel",
       title: "Work-related travel",
       kicker: "Nights away",
+      ...labelled("D2"),
       shown: figures.travel.wholeDollars > 0,
       rows: [
         { label: "Flights, accommodation, and meals", value: formatCents(figures.travel.cents), cents: figures.travel.cents },
@@ -257,6 +313,7 @@ export function buildSummary(
       id: "tax",
       title: "Cost of managing tax affairs",
       kicker: "Tax agent fees",
+      ...labelled("D10"),
       shown: figures.taxAffairs.wholeDollars > 0,
       rows: [
         ...(figures.litigationCents > 0
@@ -267,22 +324,57 @@ export function buildSummary(
           : []),
         { label: "Enter", value: formatWholeDollars(figures.taxAffairs.wholeDollars), strong: true },
       ],
-      notes: ["Claim the fee in the year you paid it. ATO interest is not included. The ATO prefills that."],
+      notes: [
+        "Claim the fee in the year you paid it. ATO interest is not included. The ATO prefills that.",
+        "The return splits this into litigation costs and other costs of managing tax affairs.",
+      ],
     },
   ];
 
-  if ((options.assets ?? []).length > 0) {
+  if (logbookCars.length > 0) {
+    blocks.push({
+      id: "decline-car",
+      title: "Decline in value · car",
+      kicker: "Logbook car · a car expense",
+      shown: carDecline.dollars > 0,
+      ...labelled("D1"),
+      rows: [
+        ...carDecline.rows.map((row) => ({ label: row.description, value: formatCents(row.claimCents), cents: row.claimCents })),
+        { label: "Enter", value: formatWholeDollars(carDecline.dollars), strong: true },
+      ],
+      notes: ["A logbook car's decline in value is a car expense. Add this whole-dollar amount to the car claim for D1."],
+    });
+  }
+
+  if (studyAssets.length > 0) {
+    blocks.push({
+      id: "decline-education",
+      title: "Decline in value · self-education",
+      kicker: "Assets used for self-education",
+      shown: studyDecline.dollars > 0,
+      ...labelled("D4"),
+      rows: [
+        ...studyDecline.rows.map((row) => ({ label: row.description, value: formatCents(row.claimCents), cents: row.claimCents })),
+        { label: "Enter", value: formatWholeDollars(studyDecline.dollars), strong: true },
+      ],
+      notes: ["Decline in value of an asset used for self-education goes in D4 with the other self-education expenses."],
+    });
+  }
+
+  if (workAssets.length > 0) {
     blocks.push({
       id: "decline",
       title: "Decline in value",
       kicker: "Depreciating assets · days held divided by 365",
       shown: decline.dollars > 0,
+      ...labelled("D5"),
       rows: [
         ...decline.rows.map((row) => ({ label: row.description, value: formatCents(row.claimCents), cents: row.claimCents })),
         { label: "Enter", value: formatWholeDollars(decline.dollars), strong: true },
       ],
       notes: [
         "Prime cost spreads the purchase price over the effective life. Diminishing value uses 200% of that rate on the opening value. An item of $300 or less, used mainly for work, is an immediate deduction in the year you first used it.",
+        "This decline in value goes in D5 with working from home and other work-related expenses.",
       ],
     });
   }
@@ -293,6 +385,7 @@ export function buildSummary(
       title: "Rental properties",
       kicker: "Rent received, and the rental expenses you logged",
       shown: rental.dollars > 0 || rental.incomeCents > 0,
+      ...rentalLabel(),
       rows: [
         { label: "Rent received", value: formatCents(rental.incomeCents), cents: rental.incomeCents },
         { label: "Rent received, whole dollars", value: formatWholeDollars(rental.incomeDollars), cents: rental.incomeCents === 0 ? 0 : undefined },
@@ -302,6 +395,7 @@ export function buildSummary(
       ],
       notes: [
         "Rent received is income. Enter is the rental expenses, with the cents dropped. DeductaRoo does not split private use, work out decline in value, or decide if a repair is a capital improvement.",
+        "Rental income and expenses go on the supplementary section of the return, not D1–D10.",
       ],
     });
   }
@@ -342,10 +436,44 @@ export function buildSummary(
     "Estimates only. DeductaRoo is not the ATO and not a registered tax agent.",
   ];
 
+  const carEnter = figures.car.wholeDollars;
+  const carDeclineEnter = logbookCars.length > 0 ? carDecline.dollars : 0;
+  const studyDeclineEnter = studyAssets.length > 0 ? studyDecline.dollars : 0;
+  const workDeclineEnter = workAssets.length > 0 ? decline.dollars : 0;
+  const d1 = carEnter + carDeclineEnter;
+  const d4 = figures.selfEducation.wholeDollars + studyDeclineEnter;
+  const d5 = homeDollars + otherWork.dollars + workDeclineEnter;
+  const atoRollup: AtoRollupRow[] = (
+    [
+      { question: "D1" as const, dollars: d1, detail: joinParts([{ label: "Car", dollars: carEnter }, { label: "Decline in value", dollars: carDeclineEnter }]) },
+      { question: "D2" as const, dollars: figures.travel.wholeDollars, detail: "" },
+      { question: "D3" as const, dollars: clothing.dollars, detail: "" },
+      { question: "D4" as const, dollars: d4, detail: joinParts([{ label: "Self-education", dollars: figures.selfEducation.wholeDollars }, { label: "Decline in value", dollars: studyDeclineEnter }]) },
+      { question: "D5" as const, dollars: d5, detail: joinParts([{ label: "Working from home", dollars: homeDollars }, { label: "Other", dollars: otherWork.dollars }, { label: "Decline in value", dollars: workDeclineEnter }]) },
+      { question: "D9" as const, dollars: figures.donations.wholeDollars, detail: "" },
+      {
+        question: "D10" as const,
+        dollars: figures.taxAffairs.wholeDollars,
+        detail:
+          figures.taxAffairs.wholeDollars > 0
+            ? `Litigation ${formatCents(figures.litigationCents)} · Other ${formatCents(figures.taxOtherCents)}`
+            : "",
+      },
+    ] as const
+  )
+    .filter((row) => row.dollars > 0)
+    .map((row) => ({ ...row, section: atoOfficial(row.question) }));
+
+  const rentalNote = options.rentals && (rental.dollars > 0 || rental.incomeCents > 0)
+    ? "Rental properties go on the supplementary section, not D1–D10."
+    : "";
+
   const model: Omit<SummaryModel, "text"> = {
     wfhMethod,
     totalDollars,
     blocks,
+    atoRollup,
+    atoRollupNote: rentalNote,
     exclusionTitle: "Not in the total",
     exclusionRows,
     footnotes,
@@ -389,12 +517,23 @@ function plainText(
   for (const block of model.blocks) {
     if (!block.shown) continue;
     lines.push(block.title.toUpperCase());
+    lines.push(block.pillTitle);
     lines.push(block.kicker);
     for (const row of block.rows) {
       if (row.cents === 0) continue;
       lines.push(`${row.label}: ${row.value}`);
     }
     for (const note of block.notes) lines.push(note);
+    lines.push("");
+  }
+
+  if (model.atoRollup.length > 0) {
+    lines.push("MYTAX FIGURES BY ATO QUESTION");
+    for (const row of model.atoRollup) {
+      lines.push(`${row.question} ${row.section}: ${formatWholeDollars(row.dollars)}`);
+      if (row.detail) lines.push(row.detail);
+    }
+    if (model.atoRollupNote) lines.push(model.atoRollupNote);
     lines.push("");
   }
 
@@ -409,6 +548,8 @@ function plainText(
     model.figures.donations.wholeDollars > 0 ? `donations ${formatWholeDollars(model.figures.donations.wholeDollars)}` : "",
     model.figures.taxAffairs.wholeDollars > 0 ? `tax affairs ${formatWholeDollars(model.figures.taxAffairs.wholeDollars)}` : "",
     enterPart(model, "car", "car expenses"),
+    enterPart(model, "decline-car", "car decline in value"),
+    enterPart(model, "decline-education", "self-education decline in value"),
     enterPart(model, "decline", "decline in value"),
     enterPart(model, "rentals", "rental properties"),
   ].filter((part) => part.length > 0);

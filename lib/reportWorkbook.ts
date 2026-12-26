@@ -50,10 +50,17 @@ export function buildTaxTrackWorkbook(
     ["Period", report.period],
     ["Prepared", report.prepared],
     [],
-    ["Item", "Whole dollars to enter"],
-    ...report.summaryRows.map((row) => [row.item, row.enterDollars]),
-    ...(report.emptyNote ? [["Nothing entered", report.emptyNote]] : []),
-    ["Total to enter (AUD)", report.totalDollars],
+    ["Item", "ATO question", "myTax section", "Whole dollars to enter"],
+    ...report.summaryRows.map((row) => [row.item, row.atoQuestion, row.myTaxSection, row.enterDollars]),
+    ...(report.emptyNote ? [["Nothing entered", "", "", report.emptyNote]] : []),
+    ["Total to enter (AUD)", "", "", report.totalDollars],
+    [],
+    ["myTax figures by ATO question"],
+    ["ATO question", "myTax section", "Whole dollars to enter", "How it adds up"],
+    ...(report.atoRollup.length > 0
+      ? report.atoRollup.map((row) => [row.question, row.section, row.dollars, row.detail])
+      : [["Nothing to enter"]]),
+    ...(report.atoRollupNote ? [[report.atoRollupNote]] : []),
     [],
     ["WFH hours", report.wfhHours],
     ["WFH days", report.wfhDays],
@@ -64,7 +71,7 @@ export function buildTaxTrackWorkbook(
     ["Records", report.footnotes.find((line) => line.startsWith("Keep this report")) ?? ""],
     ["Disclaimer", report.footnotes[report.footnotes.length - 1] ?? ""],
   ];
-  XLSX.utils.book_append_sheet(wb, sheet(summaryRows, [42, 88]), "Summary");
+  XLSX.utils.book_append_sheet(wb, sheet(summaryRows, [42, 16, 56, 28]), "Summary");
 
   const monthly: (string | number)[][] = [
     ["=== DEDUCTAROO ==="],
@@ -90,13 +97,15 @@ export function buildTaxTrackWorkbook(
   const expenseRows: (string | number)[][] = [
     ["=== DEDUCTAROO ==="],
     ["=== EXPENSES ==="],
-    ["Date", "Supplier", "Description", "Category", "Full cost (AUD)", "Work use %", "Claim (AUD)", "Receipt", "Notes"],
+    ["Date", "Supplier", "Description", "Category", "ATO question", "myTax section", "Full cost (AUD)", "Work use %", "Claim (AUD)", "Receipt", "Notes"],
     ...(report.expenseRows.length > 0
       ? report.expenseRows.map((row) => [
           row.date,
           row.merchant,
           row.description,
           row.category,
+          row.atoQuestion,
+          row.myTaxSection,
           row.amountAud,
           row.workUse,
           row.claimAud,
@@ -105,26 +114,26 @@ export function buildTaxTrackWorkbook(
         ])
       : [["No expenses logged"]]),
   ];
-  XLSX.utils.book_append_sheet(wb, sheet(expenseRows, [14, 22, 28, 28, 16, 14, 14, 42, 36]), "Expenses");
+  XLSX.utils.book_append_sheet(wb, sheet(expenseRows, [14, 22, 28, 28, 14, 42, 16, 14, 14, 42, 36]), "Expenses");
 
   if (report.assetRows) {
     const assetSheet: (string | number)[][] = [
       ["=== DEDUCTAROO ==="],
       ["=== ASSETS & DEPRECIATION ==="],
-      ["Description", "First used", "Cost", "Effective life (years)", "Method", "Work use %", "Days held", "Decline in value (AUD)", "Receipt"],
-      ...report.assetRows.map((row) => [row.description, row.purchased, row.costLabel, row.life, row.method, row.workUse, row.daysHeld, row.claimAud, row.receiptPath || row.receiptStatus]),
+      ["Description", "ATO question", "myTax section", "First used", "Cost", "Effective life (years)", "Method", "Work use %", "Days held", "Decline in value (AUD)", "Receipt"],
+      ...report.assetRows.map((row) => [row.description, row.atoQuestion, row.myTaxSection, row.purchased, row.costLabel, row.life, row.method, row.workUse, row.daysHeld, row.claimAud, row.receiptPath || row.receiptStatus]),
     ];
-    XLSX.utils.book_append_sheet(wb, sheet(assetSheet, [28, 14, 14, 22, 22, 14, 12, 22, 16]), "Assets & Depreciation");
+    XLSX.utils.book_append_sheet(wb, sheet(assetSheet, [28, 14, 42, 14, 14, 22, 22, 14, 12, 22, 16]), "Assets & Depreciation");
   }
 
   if (report.mileageRows.length > 0) {
     const mileage: (string | number)[][] = [
       ["=== DEDUCTAROO ==="],
       ["=== MILEAGE ==="],
-      ["Date", "Purpose", "Vehicle", "Kilometres", "Rate", "Claim (AUD)", "Receipt"],
-      ...report.mileageRows.map((row) => [row.date, row.purpose, row.vehicle, formatKilometres(row.kilometres), row.rateLabel, row.claimAud, row.receiptPath || row.receiptStatus]),
+      ["Date", "Purpose", "Vehicle", "ATO question", "myTax section", "Kilometres", "Rate", "Claim (AUD)", "Receipt"],
+      ...report.mileageRows.map((row) => [row.date, row.purpose, row.vehicle, row.atoQuestion, row.myTaxSection, formatKilometres(row.kilometres), row.rateLabel, row.claimAud, row.receiptPath || row.receiptStatus]),
     ];
-    XLSX.utils.book_append_sheet(wb, sheet(mileage, [14, 28, 16, 14, 18, 14, 42]), "Mileage");
+    XLSX.utils.book_append_sheet(wb, sheet(mileage, [14, 28, 16, 14, 42, 14, 18, 14, 42]), "Mileage");
   }
 
   if (report.rentalRows) {

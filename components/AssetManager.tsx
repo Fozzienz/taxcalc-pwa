@@ -98,6 +98,7 @@ export function AssetManager({
           effectiveLifeYears: years,
           workUsePercent: workUse,
           ...(draft.logbookCar ? { logbookCar: true } : {}),
+          ...(draft.selfEducation && !draft.logbookCar ? { selfEducation: true } : {}),
         }
       : null;
   const preview = previewAsset ? depreciationSchedule(previewAsset) : [];
@@ -184,8 +185,14 @@ export function AssetManager({
     const editing = Boolean(draft.id);
     const savedMonth = draft.purchased.slice(0, 7);
     const id = draft.id || createId();
-    const { logbookCar: _flag, ...rest } = previewAsset;
-    onSave(draft.logbookCar ? { ...rest, id, logbookCar: true, receiptId } : { ...rest, id, receiptId });
+    const { logbookCar: _car, selfEducation: _study, ...rest } = previewAsset;
+    onSave(
+      draft.logbookCar
+        ? { ...rest, id, logbookCar: true, receiptId }
+        : draft.selfEducation
+          ? { ...rest, id, selfEducation: true, receiptId }
+          : { ...rest, id, receiptId },
+    );
     closeEditor();
     setOpenMonths((current) => new Set([...(current ?? []), savedMonth]));
     setSavedNote(editing ? "Asset updated." : "Asset added.");
@@ -290,11 +297,22 @@ export function AssetManager({
               type="checkbox"
               className="mt-1 size-4 accent-[var(--mint)]"
               checked={draft.logbookCar === true}
-              onChange={(event) => setDraft({ ...draft, logbookCar: event.target.checked })}
+              onChange={(event) => setDraft({ ...draft, logbookCar: event.target.checked, selfEducation: event.target.checked ? false : draft.selfEducation })}
             />
             <span>This is the car on the logbook. Work use comes from the logbook, so you do not type it twice. A cents-per-kilometre year leaves this decline out, because the rate already includes it.</span>
           </label>
         ) : null}
+        {draft.logbookCar ? null : (
+          <label className="mt-3 flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 accent-[var(--mint)]"
+              checked={draft.selfEducation === true}
+              onChange={(event) => setDraft({ ...draft, selfEducation: event.target.checked })}
+            />
+            <span>Used for self-education. Decline in value goes in D4, with the other self-education expenses.</span>
+          </label>
+        )}
         <Field label="Notes">
           <TextBox value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
         </Field>
@@ -451,7 +469,7 @@ export function AssetManager({
                               ) : null}
                             </span>
                             <p className="mt-0.5 text-xs text-fog">
-                              {asset.purchased.split("-").reverse().join("/")} · {formatCents(toCents(asset.cost))} · {depreciationMethodLabel(asset)}
+                              {asset.purchased.split("-").reverse().join("/")} · {formatCents(toCents(asset.cost))} · {asset.logbookCar ? "Logbook car" : asset.selfEducation ? "Self-education" : depreciationMethodLabel(asset)}
                               {isImmediateAsset(asset.cost, asset.workUsePercent) ? "" : ` · ${asset.effectiveLifeYears}y`}
                               {schedule.some((row) => row.start === year.start) ? ` · ${year.label} ${formatCents(current)}` : ""}
                             </p>

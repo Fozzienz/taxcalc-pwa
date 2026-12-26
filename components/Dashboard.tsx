@@ -4,7 +4,7 @@ import { useState } from "react";
 import { DISCLAIMER, FIXED_RATE_INCLUDES, type FinancialYear } from "@/lib/ato-rules";
 import { daysLeftInYear, formatMediumDate, formatPeriod, yearStatus } from "@/lib/dates";
 import { formatCents, formatHours, formatWholeDollars, toCents, wholeDollarsFromCents } from "@/lib/money";
-import { nothingEnteredLine, type SummaryBlock, type SummaryModel } from "@/lib/summary";
+import { nothingEnteredLine, type AtoRollupRow, type SummaryBlock, type SummaryModel } from "@/lib/summary";
 import { modeById, type DayLog, type Expense } from "@/lib/types";
 import { buttonClass, cx, Panel } from "@/components/ui";
 
@@ -267,16 +267,23 @@ function SummaryBlockView({ block, showZeros }: { block: SummaryBlock; showZeros
     <section className="text-center md:text-left">
       <div className="md:flex md:items-baseline md:justify-between md:gap-3">
         <h4 className="font-medium">{block.title}</h4>
-        <p className="font-mono text-mint md:shrink-0">{enter?.value}</p>
+        <p className="dr-figure text-mint md:shrink-0">{enter?.value}</p>
       </div>
-      <p className="text-xs text-fog">{block.kicker}</p>
+      {block.pill ? (
+        <p className="mt-1">
+          <span className="inline-flex max-w-full rounded-full border border-line bg-paper/5 px-2 py-0.5 text-[11px] leading-4 text-fog" title={block.pillTitle}>
+            {block.pill}
+          </span>
+        </p>
+      ) : null}
+      <p className="mt-1 text-xs text-fog">{block.kicker}</p>
       {meta ? <p className="mt-1 text-xs text-fog">{meta}</p> : null}
       {details.length > 0 ? (
         <dl className="mt-1 space-y-1">
           {details.map((row) => (
             <div key={row.label} className="text-sm md:flex md:items-baseline md:justify-between md:gap-3">
               <dt className="text-fog">{row.label}</dt>
-              <dd className="font-mono md:shrink-0"> {row.value}</dd>
+              <dd className="dr-figure md:shrink-0"> {row.value}</dd>
             </div>
           ))}
         </dl>
@@ -291,6 +298,33 @@ function Stat({ label, value, detail }: { label: string; value: string; detail: 
       <p className="text-xs uppercase tracking-[0.14em] text-fog">{label}</p>
       <p className="mt-1 font-mono text-3xl tracking-tight text-paper">{value}</p>
       <p className="mt-1 text-xs leading-5 text-fog">{detail}</p>
+    </div>
+  );
+}
+
+function AtoRollup({ rows, note }: { rows: readonly AtoRollupRow[]; note: string }) {
+  if (rows.length === 0 && !note) return null;
+  return (
+    <div className="mt-4 rounded-xl border border-line px-3 py-3 text-center md:text-left">
+      <p className="text-xs uppercase tracking-[0.14em] text-mint">myTax figures by ATO question</p>
+      <p className="mt-1 text-xs leading-5 text-fog">Whole dollars to type into each question. D5 adds the figures that share that box.</p>
+      {rows.length > 0 ? (
+        <ul className="mt-3 space-y-2">
+          {rows.map((row) => (
+            <li key={row.question}>
+              <div className="md:flex md:items-baseline md:justify-between md:gap-3">
+                <p className="text-sm">
+                  <span className="font-medium">{row.question}</span>
+                  <span className="text-fog"> {row.section}</span>
+                </p>
+                <p className="dr-figure text-mint md:shrink-0">{formatWholeDollars(row.dollars)}</p>
+              </div>
+              {row.detail ? <p className="text-xs leading-5 text-fog">{row.detail}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {note ? <p className="mt-3 text-xs leading-5 text-fog">{note}</p> : null}
     </div>
   );
 }
@@ -334,10 +368,11 @@ function SummaryCard({
         ))}
         {!showZeros && hiddenLine ? <p className="text-center text-xs leading-5 text-fog md:text-left">{hiddenLine}</p> : null}
       </div>
+      <AtoRollup rows={summary.atoRollup} note={summary.atoRollupNote} />
       <div className="mt-4 border-t border-line pt-4 text-center md:text-left">
         <div className="md:flex md:items-baseline md:justify-between md:gap-3">
           <p className="text-sm text-fog">Total to enter</p>
-          <p className="font-mono text-2xl">{formatWholeDollars(summary.totalDollars)}</p>
+          <p className="dr-figure text-2xl">{formatWholeDollars(summary.totalDollars)}</p>
         </div>
         <p className="mt-3 text-sm font-medium">{summary.exclusionTitle}</p>
         {summary.exclusionRows.length === 0 ? (

@@ -8,7 +8,7 @@ import { createId } from "@/lib/id";
 import { clearReceipts, deleteReceipt } from "@/lib/receiptStore";
 import { pullAccount, uploadDevice } from "@/lib/syncRecords";
 import { ACCOUNT_KEY, loadState, PENDING_KEY, saveState, STORAGE_KEY } from "@/lib/storage";
-import type { AustralianState } from "@/lib/holidays";
+import { uniqueIsoDates, type AustralianState } from "@/lib/holidays";
 import type { AppState, CarLogbook, CarMethod, DayLog, DepreciatingAsset, Expense, RentalExpense, TripPreset, WfhMethod, YearId } from "@/lib/types";
 
 interface Snapshot {
@@ -329,7 +329,47 @@ function createApi(snapshot: Snapshot) {
       );
     },
     setHolidayState(state: AustralianState) {
-      update((current) => ({ ...current, settings: { ...current.settings, holidayState: state } }));
+      update((current) => ({ ...current, settings: { ...current.settings, holidayState: state, holidayPromptSeen: true } }));
+    },
+    answerHolidayPrompt(state: AustralianState) {
+      update((current) => ({ ...current, settings: { ...current.settings, holidayState: state, holidayPromptSeen: true } }));
+    },
+    markLocalHoliday(date: string) {
+      update((current) => {
+        const localHolidays = uniqueIsoDates([...(current.settings.localHolidays ?? []), date]);
+        const dismissedHolidays = (current.settings.dismissedHolidays ?? []).filter((item) => item !== date);
+        const years = { ...current.years };
+        for (const yearId of Object.keys(years) as YearId[]) {
+          const year = years[yearId];
+          if (!year.dayLogs[date]) continue;
+          const dayLogs = { ...year.dayLogs };
+          delete dayLogs[date];
+          years[yearId] = { ...year, dayLogs };
+        }
+        return { ...current, years, settings: { ...current.settings, localHolidays, dismissedHolidays } };
+      });
+    },
+    clearLocalHoliday(date: string) {
+      update((current) => ({
+        ...current,
+        settings: { ...current.settings, localHolidays: (current.settings.localHolidays ?? []).filter((item) => item !== date) },
+      }));
+    },
+    dismissHoliday(date: string) {
+      update((current) => ({
+        ...current,
+        settings: {
+          ...current.settings,
+          dismissedHolidays: uniqueIsoDates([...(current.settings.dismissedHolidays ?? []), date]),
+          localHolidays: (current.settings.localHolidays ?? []).filter((item) => item !== date),
+        },
+      }));
+    },
+    restoreHoliday(date: string) {
+      update((current) => ({
+        ...current,
+        settings: { ...current.settings, dismissedHolidays: (current.settings.dismissedHolidays ?? []).filter((item) => item !== date) },
+      }));
     },
     setWorkDays(days: number[]) {
       update((current) => ({ ...current, settings: { ...current.settings, workDays: days } }));

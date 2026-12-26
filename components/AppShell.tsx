@@ -31,6 +31,7 @@ import { ChangelogBell } from "@/components/ChangelogBell";
 import { LegalLinks } from "@/components/LegalLinks";
 import { MenuButton, MenuDrawer } from "@/components/MenuDrawer";
 import { RentalManager } from "@/components/RentalManager";
+import { HolidayPrompt } from "@/components/HolidayPrompt";
 import { NamePrompt } from "@/components/NamePrompt";
 import { RentalsPrompt } from "@/components/RentalsPrompt";
 import { cx } from "@/components/ui";
@@ -80,6 +81,9 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
   const yearWfhDays = store.ready ? Object.values(store.yearData.dayLogs).filter((log) => log.mode === "wfh").length : 0;
   const workDays = workDaysOrDefault(store.ready ? store.state.settings.workDays : undefined);
   const holidayState = store.ready && isAustralianState(store.state.settings.holidayState) ? store.state.settings.holidayState : "QLD";
+  const localHolidays = store.ready ? (store.state.settings.localHolidays ?? []) : [];
+  const dismissedHolidays = store.ready ? (store.state.settings.dismissedHolidays ?? []) : [];
+  const holidayPromptDone = store.ready && store.state.settings.holidayPromptSeen === true;
   const achievementsOn = store.ready && store.state.settings.gamificationEnabled !== false;
   const badges = useMemo(() => {
     if (!store.ready) return [];
@@ -322,11 +326,21 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             logbook={store.yearData.logbook}
             workDays={workDays}
             holidayState={holidayState}
+            localHolidays={localHolidays}
+            dismissedHolidays={dismissedHolidays}
             achievementsEnabled={store.state.settings.gamificationEnabled !== false}
             monthlyGoalHours={store.yearData.wfhMonthlyGoalHours}
+            defaultHours={store.state.settings.defaultWfhHours}
             onMonthlyGoal={(hours) => store.setWfhMonthlyGoal(store.year.id, hours)}
             onWfhMethod={(method) => store.setWfhMethod(store.year.id, method)}
             onOpenDay={(date) => setOverlay({ type: "day", date })}
+            onSaveDay={(log) => store.saveDay(store.year.id, log)}
+            onClearDay={(date) => {
+              store.clearDay(store.year.id, date);
+              store.clearLocalHoliday(date);
+            }}
+            onMarkLocalHoliday={(date) => store.markLocalHoliday(date)}
+            onClearLocalHoliday={(date) => store.clearLocalHoliday(date)}
           />
         ) : null}
         {tab === "expenses" ? (
@@ -478,8 +492,9 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
         <AchievementsDrawer badges={badges} uiTheme={display.uiTheme} yearLabel={store.year.label} onClose={() => setOverlay({ type: "none" })} />
       ) : null}
       {syncReady && !namePromptDone ? <NamePrompt onDone={() => setNamePromptDone(true)} /> : null}
-      {syncReady && namePromptDone && store.state.settings.rentalsPromptSeen === false ? <RentalsPrompt onChoose={store.answerRentalsPrompt} /> : null}
-      {toastBadges && achievementsOn && namePromptDone && store.state.settings.rentalsPromptSeen !== false ? <AchievementToast badges={toastBadges} uiTheme={display.uiTheme} onDone={() => setToastBadges(null)} /> : null}
+      {syncReady && namePromptDone && !holidayPromptDone ? <HolidayPrompt onChoose={store.answerHolidayPrompt} /> : null}
+      {syncReady && namePromptDone && holidayPromptDone && store.state.settings.rentalsPromptSeen === false ? <RentalsPrompt onChoose={store.answerRentalsPrompt} /> : null}
+      {toastBadges && achievementsOn && namePromptDone && holidayPromptDone && store.state.settings.rentalsPromptSeen !== false ? <AchievementToast badges={toastBadges} uiTheme={display.uiTheme} onDone={() => setToastBadges(null)} /> : null}
       {overlay.type === "day" ? (
         <DayLogModal
           key={overlay.date}
@@ -490,6 +505,24 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
           wfhMethod={wfhMethod}
           workDays={workDays}
           holidayState={holidayState}
+          localHoliday={localHolidays.includes(overlay.date)}
+          holidayDismissed={dismissedHolidays.includes(overlay.date)}
+          onMarkLocalHoliday={() => {
+            store.markLocalHoliday(overlay.date);
+            setOverlay({ type: "none" });
+          }}
+          onClearLocalHoliday={() => {
+            store.clearLocalHoliday(overlay.date);
+            setOverlay({ type: "none" });
+          }}
+          onDismissHoliday={() => {
+            store.dismissHoliday(overlay.date);
+            setOverlay({ type: "none" });
+          }}
+          onRestoreHoliday={() => {
+            store.restoreHoliday(overlay.date);
+            setOverlay({ type: "none" });
+          }}
           onClose={() => setOverlay({ type: "none" })}
           onSave={(log) => {
             store.saveDay(store.year.id, log);
