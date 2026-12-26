@@ -8,40 +8,13 @@ What’s new in DeductaRoo. Plain language only.
 
 ### Added
 
-- The public home explains DeductaRoo. The organiser opens at /app.
-- Get started opens Create account. Sign in is on its own page.
-- The home page shows the real screens in Default, Retro, and Outback Australia.
-- The home page shows one look at a time, with a look switch.
-- Car kilometres shows a scenic track with checkpoint signs.
-- The cars on that track have headlights. Outback adds dust.
+- A public home page explains DeductaRoo. The organiser opens at /app.
+- The home page shows the real screens in each look.
 - Car has its own section, beside Expenses.
-- Marketing car pictures show the track and the quick trips.
-- The cars on the kilometre track sit on the road.
-- The cars drive in the left-hand lane, beside the barrier.
-- Headlight beams shine from the front of the cars.
-- A kangaroo drives the car in every look.
-- Outback dust sits still behind the ute.
-- The Default track has a moon.
-- The Retro car no longer has a glow under it.
-- Kilometre signs stand on poles along the track.
-- The Outback track has a sunrise.
-- Marketing calls the Retro look 80's Retro.
-- Marketing car pictures show about 1,200 kilometres.
-- Marketing badges follow the look switch.
-- The look and picture-size switches stay in view while the screens scroll.
+- Car kilometres shows a scenic track, with a kangaroo driving in each look.
 - Menu, Display, can switch the look to Outback Australia.
-- Desktop pictures show the desktop layout, with the section bar.
-- Working from home method is chosen on Calendar.
-- The home page shows a few badges for hours, kilometres, and receipts.
-- The home page plays the badge unlock when a milestone is reached.
-- The marketing pictures include the changelog bell.
-- The header logo keeps the DeductaRoo name on a phone.
-- The first sign-in asks whether to turn on rentals.
-- The first sign-in asks for a name. Account can add or change it.
+- The first sign-in asks for a name and whether to turn on rentals.
 - The menu can change the name and the password.
-- An admin page lists each account, sign-up date, and last sign-in.
-- The admin page opens from a pill in the app header.
-- Admin can delete an account after typing that account's email.
 - An eye beside each password shows what was typed or pasted.
 - The confirmation email can be sent again from the sign-in page.
 - The kilometre track names the next checkpoint and lights each one passed.
@@ -56,6 +29,7 @@ What’s new in DeductaRoo. Plain language only.
 - Undo for a saved trip shows for about three seconds.
 - The PDF prints in black, white, and grey.
 - Add expense starts with Category. Car is no longer a category there.
+- The working from home method is chosen on Calendar.
 
 ### Fixed
 
