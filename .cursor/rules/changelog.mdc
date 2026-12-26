@@ -1,0 +1,17 @@
+---
+description: What belongs in the DeductaRoo changelog
+alwaysApply: true
+---
+
+# Changelog entries
+
+The changelog is for the people who use DeductaRoo. Write only what they will notice.
+
+- Leave out anything that does not change what a user sees or does. That includes the admin page, server routes, keys, storage, and other back-end work.
+- Give each feature one line for its main point. Do not list every small change inside it.
+- Keep each bullet under 90 characters, with no date on the bullet.
+
+Example, for the car track:
+
+- Good: `Car kilometres shows a scenic track, with a kangaroo driving in each look.`
+- Too much: separate bullets for the lane, the signs, the headlights, the dust, the moon, and the sunrise.
