@@ -3,7 +3,7 @@ import { CAR_KM_CAP, carClaims, formatKilometres, isCarTrip, logbookCostClaims, 
 import { calculateClaims, expenseClaimCents } from "@/lib/calculations";
 import { isUsualWorkDay, parseIsoDate, toIsoDate } from "@/lib/dates";
 import { assetYearClaim } from "@/lib/depreciation";
-import { holidayOn, type AustralianState } from "@/lib/holidays";
+import { holidayForDay, type AustralianState, type HolidayMarks } from "@/lib/holidays";
 import { wholeDollarsFromCents } from "@/lib/money";
 import { buildSummary } from "@/lib/summary";
 import { isRunningCost, type CarLogbook, type CarMethod, type DayLog, type DepreciatingAsset, type Expense, type TripPreset, type WfhMethod, type YearData } from "@/lib/types";
@@ -60,6 +60,7 @@ function weekKind(
   asOf: string,
   workDays: readonly number[],
   holidayState: AustralianState,
+  marks?: HolidayMarks,
 ): "wfh" | "skip" | "break" {
   let usualDays = 0;
   let quietDays = 0;
@@ -70,7 +71,7 @@ function weekKind(
     if (log?.mode === "wfh" && log.hours > 0) return "wfh";
     if (!isUsualWorkDay(iso, workDays)) continue;
     usualDays += 1;
-    if (holidayOn(iso, holidayState) || log?.mode === "leave" || log?.mode === "rdo" || log?.mode === "not-working") {
+    if (holidayForDay(iso, holidayState, marks) || log?.mode === "leave" || log?.mode === "rdo" || log?.mode === "not-working") {
       quietDays += 1;
     }
   }
@@ -87,6 +88,8 @@ export function wfhWeekStreak(input: {
   asOf: string;
   workDays: readonly number[];
   holidayState: AustralianState;
+  localHolidays?: readonly string[];
+  dismissedHolidays?: readonly string[];
   earliest: string;
 }): number {
   const logs = new Map(input.logs.map((log) => [log.date, log]));
@@ -95,7 +98,10 @@ export function wfhWeekStreak(input: {
   let currentWeek = true;
   for (let guard = 0; guard < 120; guard += 1) {
     if (addDays(cursor, 6) < input.earliest) break;
-    const kind = weekKind(cursor, logs, input.asOf, input.workDays, input.holidayState);
+    const kind = weekKind(cursor, logs, input.asOf, input.workDays, input.holidayState, {
+      localHolidays: input.localHolidays,
+      dismissedHolidays: input.dismissedHolidays,
+    });
     if (kind === "wfh") streak += 1;
     else if (!currentWeek && kind === "break") break;
     currentWeek = false;

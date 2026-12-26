@@ -4,10 +4,11 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, CircleHelp, Paperclip } from "lucide-react";
 import { monthWfhHours, wfhClaimDollars, wfhWeekStreak } from "@/lib/achievements";
 import { calendarCells, formatLongDate, formatMonth, initialMonth, isUsualWorkDay, monthsOf, toIsoDate, WEEKDAYS } from "@/lib/dates";
-import { holidayOn, holidayStateLabel, type AustralianState } from "@/lib/holidays";
+import { holidayForDay, holidayStateLabel, type AustralianState } from "@/lib/holidays";
 import { formatCents, formatHours, formatWholeDollars } from "@/lib/money";
 import { modeById, type CarLogbook, type CarMethod, type DayLog, type Expense, type WfhMethod } from "@/lib/types";
 import type { FinancialYear } from "@/lib/ato-rules";
+import { CalendarMobile } from "@/components/CalendarMobile";
 import { buttonClass, cx, Field, Modal, Panel, TextBox } from "@/components/ui";
 
 export function CalendarView({
@@ -20,11 +21,18 @@ export function CalendarView({
   logbook,
   workDays,
   holidayState,
+  localHolidays = [],
+  dismissedHolidays = [],
   achievementsEnabled,
   monthlyGoalHours,
+  defaultHours,
   onMonthlyGoal,
   onWfhMethod,
   onOpenDay,
+  onSaveDay,
+  onClearDay,
+  onMarkLocalHoliday,
+  onClearLocalHoliday,
 }: {
   year: FinancialYear;
   logs: Record<string, DayLog>;
@@ -35,11 +43,18 @@ export function CalendarView({
   logbook: CarLogbook | undefined;
   workDays: readonly number[];
   holidayState: AustralianState;
+  localHolidays?: readonly string[];
+  dismissedHolidays?: readonly string[];
   achievementsEnabled: boolean;
   monthlyGoalHours: number | undefined;
+  defaultHours: number;
   onMonthlyGoal: (hours: number | null) => void;
   onWfhMethod: (method: WfhMethod) => void;
   onOpenDay: (date: string) => void;
+  onSaveDay: (log: DayLog) => void;
+  onClearDay: (date: string) => void;
+  onMarkLocalHoliday?: (date: string) => void;
+  onClearLocalHoliday?: (date: string) => void;
 }) {
   const months = monthsOf(year.start, year.end);
   const [seenYear, setSeenYear] = useState(year.id);
@@ -47,11 +62,17 @@ export function CalendarView({
   const [goalDraft, setGoalDraft] = useState(monthlyGoalHours == null ? "" : String(monthlyGoalHours));
   const [goalError, setGoalError] = useState<string | null>(null);
   const [wfhHelp, setWfhHelp] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(() => {
+    const today = toIsoDate(new Date());
+    return today >= year.start && today <= year.end ? today : year.start;
+  });
   if (seenYear !== year.id) {
     setSeenYear(year.id);
     setCursor(initialMonth(year, Object.keys(logs)));
     setGoalDraft(monthlyGoalHours == null ? "" : String(monthlyGoalHours));
     setGoalError(null);
+    const today = toIsoDate(new Date());
+    setSelectedDay(today >= year.start && today <= year.end ? today : year.start);
   }
 
   const index = months.findIndex((item) => item.year === cursor.year && item.month === cursor.month);
@@ -66,7 +87,8 @@ export function CalendarView({
     if (!expense.date.startsWith(prefix)) continue;
     expensesByDate.set(expense.date, (expensesByDate.get(expense.date) ?? 0) + 1);
   }
-  const holidayCount = cells.filter((cell) => cell && holidayOn(cell.iso, holidayState)).length;
+  const holidayMarks = { localHolidays, dismissedHolidays };
+  const holidayCount = cells.filter((cell) => cell && holidayForDay(cell.iso, holidayState, holidayMarks)).length;
   const stateName = holidayStateLabel(holidayState);
   const today = toIsoDate(new Date());
   const asOf = today < year.start ? year.start : today > year.end ? year.end : today;
@@ -75,6 +97,8 @@ export function CalendarView({
     asOf,
     workDays,
     holidayState,
+    localHolidays,
+    dismissedHolidays,
     earliest: year.start > "2025-07-01" ? "2025-07-01" : year.start,
   });
   const claim = wfhClaimDollars({
@@ -86,7 +110,9 @@ export function CalendarView({
     logbook,
   });
   const monthHours = monthWfhHours(Object.values(logs), current.year, current.month);
+  const monthWfhDays = monthLogs.filter((log) => log.mode === "wfh" && log.hours > 0).length;
   const goalPercent = monthlyGoalHours ? Math.max(0, Math.min(100, (monthHours / monthlyGoalHours) * 100)) : 0;
+  const selectedInMonth = selectedDay.startsWith(prefix) ? selectedDay : `${prefix}-01`;
 
   function saveGoal() {
     const text = goalDraft.trim();
@@ -208,9 +234,45 @@ export function CalendarView({
         </div>
       </Panel>
 
-      <Panel>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
+      <CalendarMobile
+        yearLabel={year.label}
+        current={current}
+        cells={cells}
+        logs={logs}
+        workDays={workDays}
+        holidayState={holidayState}
+        localHolidays={localHolidays}
+        dismissedHolidays={dismissedHolidays}
+        stateName={stateName}
+        holidayCount={holidayCount}
+        monthHours={monthHours}
+        monthWfhDays={monthWfhDays}
+        wfhMethod={wfhMethod}
+        centsPerHour={year.wfhCentsPerHour}
+        defaultHours={defaultHours}
+        selected={selectedInMonth}
+        canPrev={safeIndex > 0}
+        canNext={safeIndex < months.length - 1}
+        onPrev={() => setCursor(months[safeIndex - 1])}
+        onNext={() => setCursor(months[safeIndex + 1])}
+        onSelect={setSelectedDay}
+        onOpenDay={onOpenDay}
+        onSaveDay={onSaveDay}
+        onClearDay={onClearDay}
+        onMarkLocalHoliday={onMarkLocalHoliday}
+        onClearLocalHoliday={onClearLocalHoliday}
+        dayAria={(iso) => {
+          const holiday = holidayForDay(iso, holidayState, holidayMarks);
+          const offDay = !isUsualWorkDay(iso, workDays);
+          const log = logs[iso];
+          const assumedOffice = !log && !offDay && !holiday;
+          return dayLabel(iso, log, expensesByDate.get(iso) ?? 0, assumedOffice, offDay, holiday, stateName);
+        }}
+      />
+
+      <Panel className="hidden md:block">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               className={cx(buttonClass.ghost, "min-h-10 px-3")}
@@ -234,7 +296,7 @@ export function CalendarView({
             </label>
             <select
               id="month-jump"
-              className="min-h-10 rounded-full border border-line bg-ink px-3 text-sm"
+              className="month-select min-h-10 min-w-0 flex-1 rounded-full border border-line bg-ink px-3 text-sm"
               value={`${current.year}-${current.month}`}
               onChange={(event) => {
                 const [yearText, monthText] = event.target.value.split("-");
@@ -264,7 +326,7 @@ export function CalendarView({
           <Legend swatch="bg-paper/10 border border-line" label="Not working" />
         </ul>
         <p className="mt-3 text-xs leading-5 text-fog">
-          A usual work day with nothing logged is an office day. It does not add hours. Days outside your usual week are shaded. Open any day to log what you actually did. Mark Not working for time between jobs. Public holidays for {stateName} stay empty. A holiday only in part of the state, such as a show day, is marked. The state is set in the menu.
+          A usual work day with nothing logged is an office day. It does not add hours. Days outside your usual week are shaded. Open any day to log what you actually did. Mark Not working for time between jobs. Public holidays for {stateName} stay empty. A local show day is marked by you. The state is set in the menu.
         </p>
 
         <div className="mt-4 grid grid-cols-7 gap-1">
@@ -278,7 +340,7 @@ export function CalendarView({
           })}
           {cells.map((cell, index) => {
             if (!cell) return <div key={`empty-${index}`} />;
-            const holiday = holidayOn(cell.iso, holidayState);
+            const holiday = holidayForDay(cell.iso, holidayState, holidayMarks);
             const offDay = !isUsualWorkDay(cell.iso, workDays);
             const log = logs[cell.iso];
             const assumedOffice = !log && !offDay && !holiday;
@@ -288,7 +350,7 @@ export function CalendarView({
                 key={cell.iso}
                 type="button"
                 onClick={() => onOpenDay(cell.iso)}
-                aria-label={dayLabel(cell.iso, log, expenseCount, assumedOffice, offDay, holidayState, stateName)}
+                aria-label={dayLabel(cell.iso, log, expenseCount, assumedOffice, offDay, holiday, stateName)}
                 className={cx(
                   "focus-ring flex h-[4.5rem] flex-col rounded-xl border p-1 text-left sm:h-28 sm:p-2",
                   holiday
@@ -305,7 +367,7 @@ export function CalendarView({
                   <span className="font-mono text-xs sm:text-sm">{cell.day}</span>
                   {holiday ? (
                     <span className={cx("rounded px-1 text-[9px] font-semibold", holiday.scope === "national" ? "text-rose" : "text-gold")}>
-                      {holiday.partDay ? "pm" : holiday.scope === "national" ? "AU" : holidayState}
+                      {holiday.partDay ? "pm" : holiday.local ? "Local" : holiday.scope === "national" ? "AU" : holidayState}
                     </span>
                   ) : null}
                 </span>
@@ -393,10 +455,10 @@ function todayIso(): string {
   return `${today.getFullYear()}-${month}-${day}`;
 }
 
-function dayLabel(iso: string, log: DayLog | undefined, expenseCount: number, assumedOffice: boolean, offDay: boolean, holidayState: AustralianState, stateName: string): string {
+function dayLabel(iso: string, log: DayLog | undefined, expenseCount: number, assumedOffice: boolean, offDay: boolean, holiday: ReturnType<typeof holidayForDay>, stateName: string): string {
   const parts = [formatLongDate(iso)];
-  const holiday = holidayOn(iso, holidayState);
-  if (holiday) parts.push(`${holiday.scope === "national" ? "National" : stateName} public holiday, ${holiday.name}`);
+  if (holiday?.local) parts.push("Local public holiday");
+  else if (holiday) parts.push(`${holiday.scope === "national" ? "National" : stateName} public holiday, ${holiday.name}`);
   else if (offDay) parts.push("Not a usual work day");
   if (log) {
     parts.push(log.mode === "wfh" ? `${modeById(log.mode).label}, ${formatHours(log.hours)} hours` : modeById(log.mode).label);

@@ -136,6 +136,8 @@ export interface DepreciatingAsset {
   notes: string;
   /** This asset is the car. The year's logbook sets the work use. */
   logbookCar?: boolean;
+  /** Decline in value of this asset is a self-education expense (D4), not D5. */
+  selfEducation?: boolean;
   /** Key for a receipt kept in this browser. Missing or null when no file is attached. */
   receiptId?: string | null;
 }
@@ -180,6 +182,12 @@ export interface AppState {
     workDays?: number[];
     /** Missing means Queensland. Public holidays on the calendar follow this. */
     holidayState?: AustralianState;
+    /** Missing means the first-run state question has not been answered. */
+    holidayPromptSeen?: boolean;
+    /** Dates the person marked as a local public holiday. Missing means none. */
+    localHolidays?: string[];
+    /** Statewide holidays the person said are not theirs. Missing means none. */
+    dismissedHolidays?: string[];
     /** Missing means on. Tracks, streaks, and badges follow this. */
     gamificationEnabled?: boolean;
     /** Saved trips for one-tap logging. Missing means none. */

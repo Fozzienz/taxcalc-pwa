@@ -283,7 +283,7 @@ export function MenuDrawer({
             {daysNote ? <p className="text-xs text-gold">{daysNote}</p> : null}
           </MenuSection>
           <MenuSection icon={MapPin} title="Public holidays">
-            <Field label="State or territory" hint="National holidays, plus the holidays for this place. A show day that only covers part of the state is still marked.">
+            <Field label="State or territory" hint="National holidays, plus the statewide holidays for this place. Mark a local show day on the calendar.">
               <select className={inputClass} value={holidayState} onChange={(event) => onHolidayState(event.target.value as AustralianState)}>
                 {HOLIDAY_STATES.map((item) => (
                   <option key={item.id} value={item.id}>

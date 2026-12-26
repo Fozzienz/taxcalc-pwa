@@ -5,7 +5,8 @@ import { laundryBasis } from "@/lib/laundry";
 import { formatMonth, formatPeriod, formatTimestamp } from "@/lib/dates";
 import { deductionCents, formatCents, formatHours, formatWholeDollars, toCents, wholeDollarsFromCents } from "@/lib/money";
 import { assetYearClaim, depreciationForPeriod, depreciationMethodLabel } from "@/lib/depreciation";
-import { buildSummary, nothingEnteredLine, type SummaryModel } from "@/lib/summary";
+import { atoExportCells, atoQuestionForAsset, atoQuestionForExpense, RENTAL_SECTION } from "@/lib/atoMyTaxMap";
+import { buildSummary, nothingEnteredLine, type AtoRollupRow, type SummaryModel } from "@/lib/summary";
 import { categoryById, isRunningCost, modeById, rentalCategoryById, type CarMethod, type DepreciatingAsset, type Expense, type RentalProperty, type WfhMethod, type YearData } from "@/lib/types";
 
 export interface YearReport {
@@ -13,7 +14,9 @@ export interface YearReport {
   yearLabel: string;
   period: string;
   prepared: string;
-  summaryRows: Array<{ item: string; detail: string; enter: string; enterDollars: number }>;
+  summaryRows: Array<{ item: string; detail: string; enter: string; enterDollars: number; atoQuestion: string; myTaxSection: string }>;
+  atoRollup: AtoRollupRow[];
+  atoRollupNote: string;
   /** Categories with nothing to enter. The day log and the expense list stay complete. */
   emptyNote: string;
   totalEnter: string;
@@ -30,6 +33,8 @@ export interface YearReport {
     description: string;
     merchant: string;
     category: string;
+    atoQuestion: string;
+    myTaxSection: string;
     payment: string;
     amountAud: number;
     workUse: number;
@@ -45,6 +50,8 @@ export interface YearReport {
     date: string;
     purpose: string;
     vehicle: string;
+    atoQuestion: string;
+    myTaxSection: string;
     kilometres: number;
     rateLabel: string;
     claimAud: number;
@@ -66,6 +73,8 @@ export interface YearReport {
   }> | null;
   assetRows: Array<{
     description: string;
+    atoQuestion: string;
+    myTaxSection: string;
     purchased: string;
     costLabel: string;
     method: string;
@@ -120,8 +129,8 @@ function enterDollars(summary: SummaryModel, id: string): number {
   if (id === "car") return figures.car.wholeDollars;
   if (id === "travel") return figures.travel.wholeDollars;
   if (id === "tax") return figures.taxAffairs.wholeDollars;
-  if (id === "decline") {
-    const enter = summary.blocks.find((block) => block.id === "decline")?.rows.find((row) => row.label === "Enter")?.value ?? "";
+  if (id === "decline" || id === "decline-car" || id === "decline-education") {
+    const enter = summary.blocks.find((block) => block.id === id)?.rows.find((row) => row.label === "Enter")?.value ?? "";
     return Number(enter.replace(/[^0-9-]/g, "")) || 0;
   }
   if (id === "rentals") {
@@ -193,8 +202,17 @@ export function buildYearReport(
         .filter((row) => row.label !== "Enter" && row.cents !== 0)
         .map((row) => `${row.label}: ${row.value}`)
         .join(". ");
-      return { item: block.title, detail, enter: enter?.value ?? formatWholeDollars(0), enterDollars: enterDollars(summary, block.id) };
+      return {
+        item: block.title,
+        detail,
+        enter: enter?.value ?? formatWholeDollars(0),
+        enterDollars: enterDollars(summary, block.id),
+        atoQuestion: block.atoQuestion,
+        myTaxSection: block.myTaxSection || RENTAL_SECTION,
+      };
     }),
+    atoRollup: summary.atoRollup,
+    atoRollupNote: summary.atoRollupNote,
     emptyNote: nothingEnteredLine(summary.blocks),
     totalEnter: formatWholeDollars(summary.totalDollars),
     totalDollars: summary.totalDollars,
@@ -221,6 +239,8 @@ export function buildYearReport(
         description: expense.description,
         merchant: expense.merchant,
         category: categoryById(expense.category).label,
+        atoQuestion: atoExportCells(atoQuestionForExpense(expense)).question,
+        myTaxSection: atoExportCells(atoQuestionForExpense(expense)).section,
         payment: expense.paymentMethod === "card" ? "Card" : expense.paymentMethod === "cash" ? "Cash" : "Other",
         amountAud: aud(toCents(expense.amount)),
         workUse: expense.workUsePercent,
@@ -238,6 +258,8 @@ export function buildYearReport(
         date: auDate(expense.date),
         purpose: mileagePurpose(expense),
         vehicle: expense.vehicle,
+        atoQuestion: "D1",
+        myTaxSection: atoExportCells("D1").section,
         kilometres: (expense.kilometres ?? 0) * tripTimes(expense),
         rateLabel: carMethod === "logbook" ? "Logbook" : `${formatCents(year.carCentsPerKm)} per km`,
         claimAud: aud(claim),
@@ -268,8 +290,11 @@ export function buildYearReport(
             const book = data.carMethod === "logbook" ? summariseLogbook(data.expenses, data.logbook, prepared.toISOString().slice(0, 10)) : null;
             const claimCents = assetYearClaim(asset, year.start, { applies: data.carMethod === "logbook", share: book?.ready ? book.share : null });
             const immediate = depreciationMethodLabel(asset) === "Immediate deduction";
+            const mapped = atoExportCells(atoQuestionForAsset(asset));
             return {
               description: asset.description,
+              atoQuestion: mapped.question,
+              myTaxSection: mapped.section,
               purchased: auDate(asset.purchased),
               method: asset.logbookCar ? "Logbook car" : depreciationMethodLabel(asset),
               life: immediate ? "" : asset.effectiveLifeYears,
@@ -312,10 +337,17 @@ export function buildCsvReport(
     csvLine(["Prepared", report.prepared]),
     csvLine([]),
     csvLine(["=== TOTALS ==="]),
-    csvLine(["Item", "Detail", "Whole dollars to enter"]),
-    ...report.summaryRows.map((row) => csvLine([row.item, row.detail, row.enterDollars])),
-    ...(report.emptyNote ? [csvLine(["Nothing entered", report.emptyNote])] : []),
-    csvLine(["Total to enter", "", report.totalDollars]),
+    csvLine(["Item", "ATO question", "myTax section", "Detail", "Whole dollars to enter"]),
+    ...report.summaryRows.map((row) => csvLine([row.item, row.atoQuestion, row.myTaxSection, row.detail, row.enterDollars])),
+    ...(report.emptyNote ? [csvLine(["Nothing entered", "", "", report.emptyNote])] : []),
+    csvLine(["Total to enter", "", "", "", report.totalDollars]),
+    csvLine([]),
+    csvLine(["=== MYTAX FIGURES BY ATO QUESTION ==="]),
+    csvLine(["ATO question", "myTax section", "Whole dollars to enter", "How it adds up"]),
+    ...(report.atoRollup.length > 0
+      ? report.atoRollup.map((row) => csvLine([row.question, row.section, row.dollars, row.detail]))
+      : [csvLine(["Nothing to enter"])]),
+    ...(report.atoRollupNote ? [csvLine([report.atoRollupNote])] : []),
     csvLine([]),
     csvLine(["=== WFH MONTHLY ==="]),
     csvLine(["Month", "WFH days", "WFH hours", report.wfhMethodLabel === "Actual costs" ? "Claim" : "Exact amount"]),
@@ -330,7 +362,7 @@ export function buildCsvReport(
     csvLine(["FY total claim (AUD)", report.summaryRows.find((row) => row.item === "Working from home")?.enterDollars ?? 0]),
     csvLine([]),
     csvLine(["=== EXPENSES ==="]),
-    csvLine(["Date", "Description", "Merchant", "Category", "Payment", "Amount (AUD)", "Work use %", "Claim (AUD)", "In the total", "Receipt", "Notes"]),
+    csvLine(["Date", "Description", "Merchant", "Category", "ATO question", "myTax section", "Payment", "Amount (AUD)", "Work use %", "Claim (AUD)", "In the total", "Receipt", "Notes"]),
     ...(report.expenseRows.length > 0
       ? report.expenseRows.map((row) =>
           csvLine([
@@ -338,6 +370,8 @@ export function buildCsvReport(
             row.description,
             row.merchant,
             row.category,
+            row.atoQuestion,
+            row.myTaxSection,
             row.payment,
             row.amountAud,
             row.workUse,
@@ -352,8 +386,8 @@ export function buildCsvReport(
     ...(report.mileageRows.length > 0
       ? [
           csvLine(["=== MILEAGE ==="]),
-          csvLine(["Date", "Purpose", "Vehicle", "Kilometres", "Rate", "Claim (AUD)", "Receipt"]),
-          ...report.mileageRows.map((row) => csvLine([row.date, row.purpose, row.vehicle, formatKilometres(row.kilometres), row.rateLabel, row.claimAud, row.receiptPath || row.receiptStatus])),
+          csvLine(["Date", "Purpose", "Vehicle", "ATO question", "myTax section", "Kilometres", "Rate", "Claim (AUD)", "Receipt"]),
+          ...report.mileageRows.map((row) => csvLine([row.date, row.purpose, row.vehicle, row.atoQuestion, row.myTaxSection, formatKilometres(row.kilometres), row.rateLabel, row.claimAud, row.receiptPath || row.receiptStatus])),
           csvLine([]),
         ]
       : []),
@@ -361,8 +395,8 @@ export function buildCsvReport(
     ...(report.assetRows
       ? [
           csvLine(["=== DECLINE IN VALUE ==="]),
-          csvLine(["Description", "First used", "Method", "Effective life (years)", "Work use %", "Days held", "Claim (AUD)"]),
-          ...report.assetRows.map((row) => csvLine([row.description, row.purchased, row.method, row.life, row.workUse, row.daysHeld, row.claimAud])),
+          csvLine(["Description", "ATO question", "myTax section", "First used", "Method", "Effective life (years)", "Work use %", "Days held", "Claim (AUD)"]),
+          ...report.assetRows.map((row) => csvLine([row.description, row.atoQuestion, row.myTaxSection, row.purchased, row.method, row.life, row.workUse, row.daysHeld, row.claimAud])),
           csvLine([]),
         ]
       : []),

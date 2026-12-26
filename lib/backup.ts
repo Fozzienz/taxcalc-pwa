@@ -1,5 +1,5 @@
 import { DEFAULT_WFH_HOURS, FINANCIAL_YEARS, isYearId, yearById, type FinancialYear } from "@/lib/ato-rules";
-import { isAustralianState, type AustralianState } from "@/lib/holidays";
+import { isAustralianState, uniqueIsoDates, type AustralianState } from "@/lib/holidays";
 import { DEFAULT_WORK_DAYS, financialYearIdFor, isRealIsoDate, isValidHours, isWithin, normalWorkDays } from "@/lib/dates";
 import type {
   AppState,
@@ -70,7 +70,18 @@ export interface BackupFile {
   exportedAt?: string;
   note?: string;
   activeYear: YearId;
-  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState; gamificationEnabled: boolean; tripPresets?: TripPreset[]; rentalsPromptSeen: boolean };
+  settings: {
+    defaultWfhHours: number;
+    rentalProperties: boolean;
+    workDays: number[];
+    holidayState?: AustralianState;
+    holidayPromptSeen: boolean;
+    localHolidays: string[];
+    dismissedHolidays: string[];
+    gamificationEnabled: boolean;
+    tripPresets?: TripPreset[];
+    rentalsPromptSeen: boolean;
+  };
   properties: RentalProperty[];
   assets: BackupAsset[];
   years: Record<YearId, BackupYear>;
@@ -138,7 +149,7 @@ export function createEmptyState(today = new Date()): AppState {
   return {
     version: 1,
     activeYear: financialYearIdFor(today),
-    settings: { defaultWfhHours: DEFAULT_WFH_HOURS, rentalProperties: false, workDays: [...DEFAULT_WORK_DAYS], gamificationEnabled: true, rentalsPromptSeen: false },
+    settings: { defaultWfhHours: DEFAULT_WFH_HOURS, rentalProperties: false, workDays: [...DEFAULT_WORK_DAYS], holidayPromptSeen: false, localHolidays: [], dismissedHolidays: [], gamificationEnabled: true, rentalsPromptSeen: false },
     properties: [],
     assets: [],
     years,
@@ -171,6 +182,9 @@ export function stateToBackup(state: AppState, exportedAt?: string): BackupFile 
       rentalProperties: state.settings.rentalProperties === true,
       workDays: normalWorkDays(state.settings.workDays) ?? [...DEFAULT_WORK_DAYS],
       holidayState: isAustralianState(state.settings.holidayState) ? state.settings.holidayState : "QLD",
+      holidayPromptSeen: state.settings.holidayPromptSeen === true,
+      localHolidays: uniqueIsoDates(state.settings.localHolidays ?? []),
+      dismissedHolidays: uniqueIsoDates(state.settings.dismissedHolidays ?? []),
       gamificationEnabled: state.settings.gamificationEnabled !== false,
       rentalsPromptSeen: state.settings.rentalsPromptSeen !== false,
       ...(state.settings.tripPresets && state.settings.tripPresets.length > 0 ? { tripPresets: state.settings.tripPresets.map((preset) => ({ ...preset })) } : {}),
@@ -230,6 +244,9 @@ export function backupToState(file: BackupFile): AppState {
       rentalProperties: file.settings.rentalProperties === true,
       workDays: [...file.settings.workDays],
       holidayState: isAustralianState(file.settings.holidayState) ? file.settings.holidayState : "QLD",
+      holidayPromptSeen: file.settings.holidayPromptSeen === true,
+      localHolidays: [...(file.settings.localHolidays ?? [])],
+      dismissedHolidays: [...(file.settings.dismissedHolidays ?? [])],
       gamificationEnabled: file.settings.gamificationEnabled !== false,
       rentalsPromptSeen: file.settings.rentalsPromptSeen !== false,
       ...(file.settings.tripPresets && file.settings.tripPresets.length > 0 ? { tripPresets: file.settings.tripPresets.map((preset) => ({ ...preset })) } : {}),
@@ -298,6 +315,9 @@ export function mergeBackups(current: BackupFile, incoming: BackupFile): BackupF
       rentalProperties: incoming.settings.rentalProperties === true,
       workDays: [...incoming.settings.workDays],
       holidayState: isAustralianState(incoming.settings.holidayState) ? incoming.settings.holidayState : isAustralianState(current.settings.holidayState) ? current.settings.holidayState : "QLD",
+      holidayPromptSeen: incoming.settings.holidayPromptSeen === true || current.settings.holidayPromptSeen === true,
+      localHolidays: uniqueIsoDates([...(current.settings.localHolidays ?? []), ...(incoming.settings.localHolidays ?? [])]),
+      dismissedHolidays: uniqueIsoDates([...(current.settings.dismissedHolidays ?? []), ...(incoming.settings.dismissedHolidays ?? [])]),
       gamificationEnabled: incoming.settings.gamificationEnabled !== false,
       rentalsPromptSeen: incoming.settings.rentalsPromptSeen !== false,
       ...((incoming.settings.tripPresets ?? current.settings.tripPresets)?.length
@@ -789,6 +809,10 @@ function validateAssets(value: unknown, errors: string[]): BackupAsset[] {
       push(errors, `${label} has a car flag DeductaRoo cannot read.`);
       return;
     }
+    if (item.selfEducation !== undefined && typeof item.selfEducation !== "boolean") {
+      push(errors, `${label} has a self-education flag DeductaRoo cannot read.`);
+      return;
+    }
     let receiptId: string | null = null;
     if (item.receiptId !== undefined && item.receiptId !== null) {
       if (typeof item.receiptId !== "string" || item.receiptId.length > 80 || !/^[\w.-]+$/.test(item.receiptId)) {
@@ -816,6 +840,7 @@ function validateAssets(value: unknown, errors: string[]): BackupAsset[] {
       method,
       notes,
       ...(item.logbookCar ? { logbookCar: true } : {}),
+      ...(item.selfEducation && !item.logbookCar ? { selfEducation: true } : {}),
       ...(receiptId ? { receiptId } : {}),
       ...(receiptImage ? { receiptImage } : {}),
     });
@@ -849,6 +874,23 @@ function validateLogbook(value: unknown, year: FinancialYear, errors: string[]):
     closingKilometres = closing;
   }
   return { started, openingKilometres: opening, closingKilometres };
+}
+
+function validateHolidayDates(value: unknown, label: string, errors: string[]): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    push(errors, `The ${label} must be a list of dates.`);
+    return [];
+  }
+  const dates: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string" || !isRealIsoDate(item)) {
+      push(errors, `A date in the ${label} could not be read.`);
+      continue;
+    }
+    dates.push(item);
+  }
+  return uniqueIsoDates(dates);
 }
 
 export function validateBackup(value: unknown): ValidationResult {
@@ -891,6 +933,13 @@ export function validateBackup(value: unknown): ValidationResult {
     if (!isAustralianState(value.settings.holidayState)) push(errors, "Choose a state or territory for public holidays.");
     else holidayState = value.settings.holidayState;
   }
+  let holidayPromptSeen = false;
+  if (isRecord(value.settings) && value.settings.holidayPromptSeen !== undefined) {
+    if (typeof value.settings.holidayPromptSeen !== "boolean") push(errors, "The state question must be answered or waiting.");
+    else holidayPromptSeen = value.settings.holidayPromptSeen;
+  }
+  const localHolidays = validateHolidayDates(isRecord(value.settings) ? value.settings.localHolidays : undefined, "local public holidays", errors);
+  const dismissedHolidays = validateHolidayDates(isRecord(value.settings) ? value.settings.dismissedHolidays : undefined, "holidays marked as not yours", errors);
   let gamificationEnabled = true;
   if (isRecord(value.settings) && value.settings.gamificationEnabled !== undefined) {
     if (typeof value.settings.gamificationEnabled !== "boolean") push(errors, "The achievements switch must be on or off.");
@@ -965,7 +1014,7 @@ export function validateBackup(value: unknown): ValidationResult {
       version: 1,
       ...(typeof value.exportedAt === "string" ? { exportedAt: value.exportedAt } : {}),
       activeYear,
-      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, gamificationEnabled, rentalsPromptSeen, ...(tripPresets.length > 0 ? { tripPresets } : {}) },
+      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, holidayPromptSeen, localHolidays, dismissedHolidays, gamificationEnabled, rentalsPromptSeen, ...(tripPresets.length > 0 ? { tripPresets } : {}) },
       properties,
       assets,
       years,

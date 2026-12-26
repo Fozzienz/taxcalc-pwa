@@ -185,11 +185,43 @@ export function TaxTrackReportDocument({
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>myTax figures by ATO question</Text>
+          <View style={[styles.row, styles.head]} wrap={false}>
+            <Text style={[styles.cell, styles.headerCell, { width: "12%" }]}>Question</Text>
+            <Text style={[styles.cell, styles.headerCell, { width: "58%" }]}>myTax section</Text>
+            <Text style={[styles.cell, styles.headerCell, styles.right, { width: "30%" }]}>Whole dollars</Text>
+          </View>
+          {report.atoRollup.length === 0 ? (
+            <Text style={styles.note}>Nothing to enter.</Text>
+          ) : (
+            report.atoRollup.map((row) => (
+              <View key={row.question} wrap={false}>
+                <View style={styles.row}>
+                  <Text style={[styles.cell, { width: "12%" }]}>{row.question}</Text>
+                  <Text style={[styles.cell, { width: "58%" }]}>{row.section}</Text>
+                  <Text style={[styles.cell, styles.right, { width: "30%" }]}>{row.dollars}</Text>
+                </View>
+                {row.detail ? <Text style={[styles.note, { marginTop: 0, marginBottom: 2 }]}>{row.detail}</Text> : null}
+              </View>
+            ))
+          )}
+          {report.atoRollupNote ? <Text style={styles.note}>{report.atoRollupNote}</Text> : null}
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Summary</Text>
+          <View style={[styles.row, styles.head]} wrap={false}>
+            <Text style={[styles.cell, styles.headerCell, { width: "12%" }]}>Question</Text>
+            <Text style={[styles.cell, styles.headerCell, { width: "28%" }]}>Item</Text>
+            <Text style={[styles.cell, styles.headerCell, { width: "40%" }]}>myTax section</Text>
+            <Text style={[styles.cell, styles.headerCell, styles.right, { width: "20%" }]}>Amount</Text>
+          </View>
           {report.summaryRows.map((row) => (
             <View key={row.item} style={styles.row}>
-              <Text style={[styles.cell, { width: "62%" }]}>{row.item}</Text>
-              <Text style={[styles.cell, styles.right, { width: "38%" }]}>{row.enter}</Text>
+              <Text style={[styles.cell, { width: "12%" }]}>{row.atoQuestion || "—"}</Text>
+              <Text style={[styles.cell, { width: "28%" }]}>{row.item}</Text>
+              <Text style={[styles.cell, { width: "40%" }]}>{row.myTaxSection}</Text>
+              <Text style={[styles.cell, styles.right, { width: "20%" }]}>{row.enter}</Text>
             </View>
           ))}
           {report.emptyNote ? <Text style={styles.note}>{report.emptyNote}</Text> : null}
@@ -243,9 +275,9 @@ export function TaxTrackReportDocument({
                   <Text style={[styles.cell, styles.right, { flex: 1 }]}>{row.claimLabel}</Text>
                   <Text style={[styles.cell, { flex: 1.1 }]}>{row.receiptStatus === "Covered by the fixed rate" ? "In the rate" : row.receiptStatus}</Text>
                 </View>
-                {row.included !== "Yes" || row.merchant || row.notes ? (
+                {row.atoQuestion || row.included !== "Yes" || row.merchant || row.notes ? (
                   <Text style={[styles.note, { marginTop: 0, marginBottom: 2 }]}>
-                    {[row.merchant, row.included !== "Yes" ? row.included : "", row.notes].filter(Boolean).join(" · ")}
+                    {[row.atoQuestion ? `${row.atoQuestion} · ${row.myTaxSection}` : row.myTaxSection, row.merchant, row.included !== "Yes" ? row.included : "", row.notes].filter(Boolean).join(" · ")}
                   </Text>
                 ) : null}
               </View>
@@ -263,11 +295,14 @@ export function TaxTrackReportDocument({
               <Text style={[styles.cell, styles.headerCell, styles.right, { flex: 1.2 }]}>Claim</Text>
             </View>
             {report.mileageRows.map((row, index) => (
-              <View key={`${row.date}-${row.purpose}-${index}`} style={styles.row} wrap={false}>
-                <Text style={[styles.cell, { flex: 1.2 }]}>{row.date}</Text>
-                <Text style={[styles.cell, { flex: 2.4 }]}>{row.purpose}</Text>
-                <Text style={[styles.cell, styles.right, { flex: 1 }]}>{row.kilometres}</Text>
-                <Text style={[styles.cell, styles.right, { flex: 1.2 }]}>{row.claimLabel}</Text>
+              <View key={`${row.date}-${row.purpose}-${index}`} wrap={false}>
+                <View style={styles.row}>
+                  <Text style={[styles.cell, { flex: 1.2 }]}>{row.date}</Text>
+                  <Text style={[styles.cell, { flex: 2.4 }]}>{row.purpose}</Text>
+                  <Text style={[styles.cell, styles.right, { flex: 1 }]}>{row.kilometres}</Text>
+                  <Text style={[styles.cell, styles.right, { flex: 1.2 }]}>{row.claimLabel}</Text>
+                </View>
+                <Text style={[styles.note, { marginTop: 0, marginBottom: 2 }]}>{row.atoQuestion} · {row.myTaxSection}</Text>
               </View>
             ))}
           </View>
@@ -291,7 +326,7 @@ export function TaxTrackReportDocument({
                   <Text style={[styles.cell, styles.right, { flex: 1.1 }]}>{row.claimLabel}</Text>
                 </View>
                 <Text style={[styles.note, { marginTop: 0, marginBottom: 2 }]}>
-                  Cost {row.costLabel} · first used {row.purchased}
+                  {row.atoQuestion} · {row.myTaxSection} · Cost {row.costLabel} · first used {row.purchased}
                   {row.life === "" ? "" : ` · ${row.life} years`} · {row.workUse}% work use · {row.receiptStatus}
                 </Text>
               </View>

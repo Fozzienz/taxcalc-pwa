@@ -8,8 +8,9 @@ import { PDF_PRINT } from "../lib/pdfPrintTheme";
 import { backupFromZipBytes, backupToZipBytes } from "../lib/backupZip";
 import { calculateClaims } from "../lib/calculations";
 import { calendarCells, financialYearIdFor, isUsualWorkDay, isWeekend, monthsOf, visibleFinancialYears } from "../lib/dates";
-import { holidayOn } from "../lib/holidays";
+import { holidayForDay, holidayOn } from "../lib/holidays";
 import { deductionCents, portionCents, toCents } from "../lib/money";
+import { atoQuestionForAsset, atoQuestionForCategory } from "../lib/atoMyTaxMap";
 import { buildSummary } from "../lib/summary";
 import { buildCsvReport, buildYearReport } from "../lib/report";
 import { buildTaxTrackWorkbook } from "../lib/reportWorkbook";
@@ -45,14 +46,16 @@ assert(assetTreatment({ category: "self-education", amount: 1800, isEquipment: f
 assert(assetTreatment({ category: "self-education", amount: 1800, isEquipment: true }) === "depreciating", "marked equipment over $300 depreciates");
 
 assert(holidayOn("2026-05-04")?.name === "Labour Day" && holidayOn("2026-05-04")?.scope === "qld", "2026 Labour Day");
-assert(holidayOn("2026-08-12")?.name.includes("Ekka") && holidayOn("2026-08-12")?.detail?.includes("Brisbane"), "2026 Ekka");
+assert(holidayOn("2026-08-12") === undefined, "2026 Ekka is not a statewide Queensland holiday");
 assert(holidayOn("2026-10-05")?.name === "King's Birthday", "2026 King's Birthday");
 assert(holidayOn("2025-10-06")?.scope === "qld", "2025 King's Birthday");
 assert(holidayOn("2027-10-04")?.name === "King's Birthday", "2027 King's Birthday");
 assert(holidayOn("2025-05-05")?.name === "Labour Day", "2025 Labour Day");
 assert(holidayOn("2027-05-03")?.name === "Labour Day", "2027 Labour Day");
-assert(holidayOn("2025-08-13")?.detail?.includes("Brisbane"), "2025 Ekka");
-assert(holidayOn("2027-08-11")?.detail?.includes("Brisbane"), "2027 Ekka");
+assert(holidayOn("2025-08-13") === undefined && holidayOn("2027-08-11") === undefined, "Ekka stays off the statewide list");
+assert(holidayOn("2026-11-03", "VIC") === undefined, "Melbourne Cup is not a statewide Victorian holiday");
+assert(holidayForDay("2026-08-10", "QLD", { localHolidays: ["2026-08-10"] })?.local === true, "a marked local show day is a holiday");
+assert(holidayForDay("2026-05-04", "QLD", { dismissedHolidays: ["2026-05-04"] }) === undefined, "a dismissed statewide holiday is an ordinary day");
 assert(holidayOn("2026-01-26")?.scope === "national", "2026 Australia Day");
 assert(holidayOn("2025-01-27")?.name === "Australia Day", "2025 Australia Day observed Monday");
 assert(holidayOn("2026-04-25")?.name === "Anzac Day", "2026 Anzac Day stays on Saturday");
@@ -335,9 +338,10 @@ assert(csv.includes("=== DEDUCTAROO ==="), "the spreadsheet names DeductaRoo");
 assert(csv.includes("=== WFH MONTHLY ===") && csv.includes("=== WFH DAILY LOG ==="), "the hours section uses a banner");
 assert(csv.includes("14/07/2025,Work from home,7.6,Yes,Client work"), "the spreadsheet lists the working-from-home day");
 assert(csv.includes("15/07/2025,Office,8,No"), "an office day is listed and does not count");
-assert(csv.includes("02/08/2025,Desk chair,Officeworks,Tools / equipment,Card,80,100,80,Yes"), "a claimable expense keeps its amount");
-assert(csv.includes('03/08/2025,Monitor,,Tools / equipment,Card,450,100,0,"No - depreciating asset, not in the total"'), "a depreciating asset is excluded");
-assert(csv.includes(`Total to enter,,${reportSummary.totalDollars}`), "the spreadsheet total matches the on-screen total");
+assert(csv.includes("02/08/2025,Desk chair,Officeworks,Tools / equipment,D5,Other work-related expenses,Card,80,100,80,Yes"), "a claimable expense keeps its amount");
+assert(csv.includes('03/08/2025,Monitor,,Tools / equipment,D5,Other work-related expenses,Card,450,100,0,"No - depreciating asset, not in the total"'), "a depreciating asset is excluded");
+assert(csv.includes(`Total to enter,,,,${reportSummary.totalDollars}`), "the spreadsheet total matches the on-screen total");
+assert(csv.includes("=== MYTAX FIGURES BY ATO QUESTION ===") && csv.includes("D5,Other work-related expenses"), "the spreadsheet lists the ATO question totals");
 assert(reportSummary.blocks.some((block) => block.id === "clothing" && !block.shown), "an empty clothing category stays off the summary");
 assert(reportSummary.blocks.some((block) => block.id === "wfh" && block.shown), "working from home stays when hours are logged");
 assert(!csv.includes("Laundry: $0.00"), "a zero laundry line stays out of the spreadsheet summary");
@@ -349,6 +353,8 @@ assert(workbook.SheetNames.join("|") === "Summary|WFH Monthly|WFH Daily Log|Expe
 const summarySheet = XLSX.utils.sheet_to_csv(workbook.Sheets.Summary);
 const expenseSheet = XLSX.utils.sheet_to_csv(workbook.Sheets.Expenses);
 assert(summarySheet.includes("DeductaRoo") && summarySheet.includes(String(reportSummary.totalDollars)), "the workbook summary names DeductaRoo and matches the total");
+assert(summarySheet.includes("ATO question") && summarySheet.includes("myTax section") && summarySheet.includes("D5"), "the workbook summary names the ATO question");
+assert(expenseSheet.includes("ATO question") && expenseSheet.includes("D5"), "the workbook expenses name the ATO question");
 assert(summarySheet.includes("Nothing entered"), "the workbook names the empty categories");
 assert(!summarySheet.includes('"Clothing, laundry and dry-cleaning",0'), "the workbook summary leaves out a zero category");
 assert(expenseSheet.includes("Desk chair") && expenseSheet.includes("Monitor"), "the workbook lists both expenses");
@@ -407,6 +413,8 @@ assert(kept.ok && kept.data.settings.rentalProperties === false && kept.data.pro
 assert(kept.ok && kept.data.assets.length === 0, "an older backup without assets still opens");
 assert(kept.ok && kept.data.settings.gamificationEnabled === true, "an older backup starts with achievements on");
 assert(kept.ok && kept.data.settings.rentalsPromptSeen === true, "an older backup does not ask about rentals again");
+assert(kept.ok && kept.data.settings.holidayPromptSeen === false, "an older backup still asks for the state");
+assert(kept.ok && kept.data.settings.localHolidays.length === 0 && kept.data.settings.dismissedHolidays.length === 0, "an older backup starts with no local holiday marks");
 assert(isAdminEmail("Fozzienz@hotmail.com") && !isAdminEmail("someone@example.com"), "only the admin email opens the admin list");
 assert(cleanAccountName("  Ada  Lovelace  ") === "Ada Lovelace" && cleanAccountName("   ") === null, "a name is trimmed and empty names are refused");
 assert(accountNameFromMetadata({ full_name: "Ada Lovelace" }) === "Ada Lovelace", "the admin list reads the saved name");
@@ -464,6 +472,17 @@ const streakLogs = [
 ];
 assert(wfhWeekStreak({ logs: streakLogs, asOf: "2026-07-16", workDays: [1, 2, 3, 4, 5], holidayState: "QLD", earliest: "2025-07-01" }) === 2, "a leave week is skipped and the current week does not need a day yet");
 assert(wfhWeekStreak({ logs: streakLogs, asOf: "2026-07-15", workDays: [1, 2, 3, 4, 5], holidayState: "QLD", earliest: "2025-07-01" }) === 2, "the streak reads both sides of 1 July");
+assert(
+  wfhWeekStreak({
+    logs: streakLogs.filter((log) => log.date < "2026-07-06" || log.date > "2026-07-10"),
+    asOf: "2026-07-16",
+    workDays: [1, 2, 3, 4, 5],
+    holidayState: "QLD",
+    localHolidays: ["2026-07-06", "2026-07-07", "2026-07-08", "2026-07-09", "2026-07-10"],
+    earliest: "2025-07-01",
+  }) === 2,
+  "a week of local holidays is skipped",
+);
 const actualClaim = wfhClaimDollars({
   year: yearById("2025-26"),
   dayLogs: [{ date: "2025-08-01", mode: "wfh", hours: 10, notes: "", receiptMarker: false }],
@@ -593,11 +612,14 @@ const half = depreciationSchedule(sampleAsset({ workUsePercent: 50 }));
 assert(half[0]?.claimCents === 25000 && half[0]?.closingCents === 150000, "work use reduces the claim while the full decline reduces the value");
 const declineSummary = buildSummary(reportYear, { dayLogs: {}, expenses: [] }, { assets: [sampleAsset()] });
 assert(declineSummary.totalDollars === 500 && declineSummary.blocks.some((block) => block.id === "decline"), "a full-year prime-cost asset adds $500");
+assert(declineSummary.atoRollup.some((row) => row.question === "D5" && row.dollars === 500), "a work asset's decline in value is D5");
+assert(atoQuestionForCategory("car") === "D1" && atoQuestionForCategory("clothing") === "D3" && atoQuestionForCategory("donations") === "D9", "categories map to the ATO questions");
+assert(atoQuestionForAsset({ logbookCar: true }) === "D1" && atoQuestionForAsset({ selfEducation: true }) === "D4" && atoQuestionForAsset({}) === "D5", "assets map to D1, D4, or D5");
 const declineBook = XLSX.read(buildTaxTrackWorkbook(reportYear, { dayLogs: {}, expenses: [] }, prepared, { assets: [sampleAsset()] }));
 assert(declineBook.SheetNames.includes("Assets & Depreciation"), "the workbook has a decline sheet when assets exist");
 assert(!workbook.SheetNames.includes("Assets & Depreciation"), "the workbook omits the decline sheet when there are no assets");
 const declineCsv = buildCsvReport(reportYear, { dayLogs: {}, expenses: [] }, prepared, { assets: [sampleAsset()] });
-assert(declineCsv.includes("=== DECLINE IN VALUE ===") && declineCsv.includes("Laptop"), "the spreadsheet lists the asset");
+assert(declineCsv.includes("=== DECLINE IN VALUE ===") && declineCsv.includes("Laptop") && declineCsv.includes("D5"), "the spreadsheet lists the asset");
 
 const carTrip = (id: string, kilometres: number, vehicle = "", date = "2025-08-01") =>
   expense({ id, amount: 1, category: "car", kilometres, vehicle, date, description: id });
@@ -725,8 +747,42 @@ const logbookCar = buildSummary(
   { assets: [sampleAsset({ id: "car-asset", description: "Car", logbookCar: true })] },
 );
 assert(logbookCar.totalDollars === 70, "a logbook car uses the logbook percentage for decline in value");
+assert(logbookCar.atoRollup.some((row) => row.question === "D1" && row.dollars === 70), "a logbook car's decline in value is added to D1");
+assert(logbookCar.blocks.some((block) => block.id === "decline-car" && block.atoQuestion === "D1"), "the car decline block is labelled D1");
+const studyAsset = buildSummary(reportYear, { dayLogs: {}, expenses: [] }, { assets: [sampleAsset({ selfEducation: true })] });
+assert(studyAsset.totalDollars === 500 && studyAsset.atoRollup.some((row) => row.question === "D4" && row.dollars === 500), "a self-education asset's decline in value is D4");
+assert(!studyAsset.blocks.some((block) => block.id === "decline"), "a self-education asset is not listed as D5 decline in value");
 const centsCar = buildSummary(reportYear, { dayLogs: {}, expenses: [] }, { assets: [sampleAsset({ id: "car-asset", description: "Car", logbookCar: true })] });
 assert(centsCar.totalDollars === 0, "a logbook car stays out while cents per kilometre is selected");
+const keptStudy = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  settings: { defaultWfhHours: 7.6 },
+  assets: [{ ...sampleAsset(), selfEducation: true }],
+  years: { "2025-26": { dayLogs: [], expenses: [] } },
+});
+assert(keptStudy.ok && keptStudy.data.assets[0]?.selfEducation === true, "a self-education asset flag round-trips");
+const keptHolidays = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2026-27",
+  settings: {
+    defaultWfhHours: 7.6,
+    holidayState: "QLD",
+    holidayPromptSeen: true,
+    localHolidays: ["2026-08-10"],
+    dismissedHolidays: ["2026-05-04"],
+  },
+  years: { "2026-27": { dayLogs: [], expenses: [] } },
+});
+assert(
+  keptHolidays.ok &&
+    keptHolidays.data.settings.localHolidays.join(",") === "2026-08-10" &&
+    keptHolidays.data.settings.dismissedHolidays.join(",") === "2026-05-04" &&
+    backupToState(keptHolidays.data).settings.localHolidays?.[0] === "2026-08-10",
+  "a local holiday mark and a dismissed statewide day round-trip",
+);
 const legacyExpense = validateBackup({
   app: "taxtrack",
   version: 1,
@@ -794,7 +850,7 @@ const changelog = parseChangelog("## [Unreleased]\n\n### Added\n\n- 2026-11-13 â
 assert(changelog.releases[0]?.version === "Unreleased" && changelog.releases[0].subsections[0]?.items[0]?.date === "2026-11-13", "the changelog keeps the date on each item");
 const published = readChangelog().releases.filter((release) => release.version !== "Unreleased");
 assert(published.some((release) => release.version === "0.7.0"), "the published changelog has the production version");
-assert(latestPublishedVersion(published) === "0.10.0", "the bell follows the latest published changelog");
+assert(latestPublishedVersion(published) === "0.11.0", "the bell follows the latest published changelog");
 assert(
   published.every((release) => release.subsections.every((subsection) => subsection.items.every((item) => !item.date && item.text.length < 90))),
   "published changelog bullets are short and undated",

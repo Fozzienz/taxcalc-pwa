@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Building2, CircleOff, Coffee, Flag, Home, MapPin, Paperclip, TreePalm } from "lucide-react";
-import { holidayOn, holidayStateLabel, type AustralianState } from "@/lib/holidays";
+import { holidayForDay, holidayOn, holidayStateLabel, type AustralianState } from "@/lib/holidays";
 import { formatCents, formatHours, toCents } from "@/lib/money";
 import { formatLongDate, isUsualWorkDay } from "@/lib/dates";
 import { isValidHours } from "@/lib/dates";
@@ -25,6 +25,12 @@ export function DayLogModal({
   wfhMethod,
   workDays,
   holidayState,
+  localHoliday = false,
+  holidayDismissed = false,
+  onMarkLocalHoliday,
+  onClearLocalHoliday,
+  onDismissHoliday,
+  onRestoreHoliday,
   onSave,
   onClear,
   onClose,
@@ -37,12 +43,22 @@ export function DayLogModal({
   wfhMethod: WfhMethod;
   workDays: readonly number[];
   holidayState: AustralianState;
+  localHoliday?: boolean;
+  holidayDismissed?: boolean;
+  onMarkLocalHoliday?: () => void;
+  onClearLocalHoliday?: () => void;
+  onDismissHoliday?: () => void;
+  onRestoreHoliday?: () => void;
   onSave: (log: DayLog) => void;
   onClear: () => void;
   onClose: () => void;
   onAddExpense: () => void;
 }) {
-  const holiday = holidayOn(date, holidayState);
+  const published = holidayOn(date, holidayState);
+  const holiday = holidayForDay(date, holidayState, {
+    localHolidays: localHoliday ? [date] : [],
+    dismissedHolidays: holidayDismissed ? [date] : [],
+  });
   const [mode, setMode] = useState<WorkMode>(existing?.mode ?? (holiday || !isUsualWorkDay(date, workDays) ? "wfh" : "office"));
   const [hours, setHours] = useState(existing?.mode === "wfh" ? String(existing.hours) : String(defaultHours));
   const [notes, setNotes] = useState(existing?.notes ?? "");
@@ -79,13 +95,47 @@ export function DayLogModal({
           {holiday.scope === "national" ? <Flag size={18} className="mt-0.5 shrink-0 text-rose" /> : <MapPin size={18} className="mt-0.5 shrink-0 text-gold" />}
           <p>
             <span className="block font-medium">
-              {holiday.scope === "national" ? "National public holiday" : `${holidayStateLabel(holidayState)} public holiday`} · {holiday.name}
+              {holiday.local ? "Local public holiday" : `${holiday.scope === "national" ? "National public holiday" : `${holidayStateLabel(holidayState)} public holiday`} · ${holiday.name}`}
             </span>
             {holiday.detail ? <span className="mt-1 block text-fog">{holiday.detail}</span> : null}
             <span className="mt-1 block text-fog">Log hours only if you actually worked.</span>
           </p>
         </div>
       ) : null}
+
+      {published && !localHoliday ? (
+        <label className="mb-4 flex items-start gap-3 rounded-2xl border border-line px-3 py-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 size-4 accent-[var(--mint)]"
+            checked={holidayDismissed}
+            onChange={(event) => {
+              if (event.target.checked) onDismissHoliday?.();
+              else onRestoreHoliday?.();
+            }}
+          />
+          <span>
+            <span className="block font-medium">Not my holiday</span>
+            <span className="mt-1 block text-fog">Use this when the statewide holiday does not apply to you.</span>
+          </span>
+        </label>
+      ) : (
+        <label className="mb-4 flex items-start gap-3 rounded-2xl border border-line px-3 py-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 size-4 accent-[var(--mint)]"
+            checked={localHoliday}
+            onChange={(event) => {
+              if (event.target.checked) onMarkLocalHoliday?.();
+              else onClearLocalHoliday?.();
+            }}
+          />
+          <span>
+            <span className="block font-medium">Mark as local public holiday</span>
+            <span className="mt-1 block text-fog">A show day or other holiday that only covers your area.</span>
+          </span>
+        </label>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         {WORK_MODES.map((item) => {

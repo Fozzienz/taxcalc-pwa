@@ -19,6 +19,12 @@ export interface Holiday {
   scope: HolidayScope;
   detail?: string;
   partDay: boolean;
+  local?: boolean;
+}
+
+export interface HolidayMarks {
+  localHolidays?: readonly string[];
+  dismissedHolidays?: readonly string[];
 }
 
 function holiday(date: string, name: string, scope: HolidayScope, detail?: string, partDay = false): Holiday {
@@ -29,7 +35,8 @@ function holiday(date: string, name: string, scope: HolidayScope, detail?: strin
  * Public holidays for 2025 through June 2028, for each state and territory.
  * National days apply everywhere. A state day applies only in that state.
  * Dates follow the published state lists. A weekend substitute stays with the
- * state that grants it. Ekka is Brisbane only, and Melbourne Cup is metropolitan.
+ * state that grants it. A show day or cup day that only covers part of a state
+ * is left for the person to mark.
  */
 export const HOLIDAYS: readonly Holiday[] = [
   holiday("2025-01-01", "New Year's Day", "national"),
@@ -66,14 +73,12 @@ export const HOLIDAYS: readonly Holiday[] = [
   holiday("2025-06-09", "King's Birthday", "tas"),
   holiday("2025-06-09", "King's Birthday", "vic"),
   holiday("2025-08-04", "Picnic Day", "nt"),
-  holiday("2025-08-13", "Royal Queensland Show (Ekka)", "qld", "Brisbane area only. Not a statewide public holiday."),
   holiday("2025-09-26", "Friday before AFL Grand Final", "vic"),
   holiday("2025-09-29", "King's Birthday", "wa"),
   holiday("2025-10-06", "Labour Day", "act"),
   holiday("2025-10-06", "Labour Day", "nsw"),
   holiday("2025-10-06", "King's Birthday", "qld"),
   holiday("2025-10-06", "Labour Day", "sa"),
-  holiday("2025-11-04", "Melbourne Cup", "vic", "Melbourne metropolitan area. Some regional areas use a different day."),
   holiday("2025-12-24", "Christmas Eve", "nt", "Part-day public holiday in the evening.", true),
   holiday("2025-12-24", "Christmas Eve", "qld", "Part-day public holiday from 6pm to midnight.", true),
   holiday("2025-12-24", "Christmas Eve", "sa", "Part-day public holiday in the evening.", true),
@@ -122,14 +127,12 @@ export const HOLIDAYS: readonly Holiday[] = [
   holiday("2026-06-08", "King's Birthday", "tas"),
   holiday("2026-06-08", "King's Birthday", "vic"),
   holiday("2026-08-03", "Picnic Day", "nt"),
-  holiday("2026-08-12", "Royal Queensland Show (Ekka)", "qld", "Brisbane area only. Not a statewide public holiday."),
   holiday("2026-09-25", "Friday before AFL Grand Final", "vic"),
   holiday("2026-09-28", "King's Birthday", "wa"),
   holiday("2026-10-05", "Labour Day", "act"),
   holiday("2026-10-05", "Labour Day", "nsw"),
   holiday("2026-10-05", "King's Birthday", "qld"),
   holiday("2026-10-05", "Labour Day", "sa"),
-  holiday("2026-11-03", "Melbourne Cup", "vic", "Melbourne metropolitan area. Some regional areas use a different day."),
   holiday("2026-12-24", "Christmas Eve", "nt", "Part-day public holiday in the evening.", true),
   holiday("2026-12-24", "Christmas Eve", "qld", "Part-day public holiday from 6pm to midnight.", true),
   holiday("2026-12-24", "Christmas Eve", "sa", "Part-day public holiday in the evening.", true),
@@ -187,13 +190,11 @@ export const HOLIDAYS: readonly Holiday[] = [
   holiday("2027-06-14", "King's Birthday", "tas"),
   holiday("2027-06-14", "King's Birthday", "vic"),
   holiday("2027-08-02", "Picnic Day", "nt"),
-  holiday("2027-08-11", "Royal Queensland Show (Ekka)", "qld", "Brisbane area only. Not a statewide public holiday."),
   holiday("2027-09-27", "King's Birthday", "wa"),
   holiday("2027-10-04", "Labour Day", "act"),
   holiday("2027-10-04", "Labour Day", "nsw"),
   holiday("2027-10-04", "King's Birthday", "qld"),
   holiday("2027-10-04", "Labour Day", "sa"),
-  holiday("2027-11-02", "Melbourne Cup", "vic", "Melbourne metropolitan area. Some regional areas use a different day."),
   holiday("2027-12-24", "Christmas Eve", "nt", "Part-day public holiday in the evening.", true),
   holiday("2027-12-24", "Christmas Eve", "qld", "Part-day public holiday from 6pm to midnight.", true),
   holiday("2027-12-24", "Christmas Eve", "sa", "Part-day public holiday in the evening.", true),
@@ -262,7 +263,6 @@ export const HOLIDAYS: readonly Holiday[] = [
   holiday("2028-10-02", "Labour Day", "nsw"),
   holiday("2028-10-02", "King's Birthday", "qld"),
   holiday("2028-10-02", "Labour Day", "sa"),
-  holiday("2028-11-07", "Melbourne Cup", "vic"),
   holiday("2028-12-25", "Christmas Day", "national"),
   holiday("2028-12-26", "Boxing Day", "national"),
 ];
@@ -286,10 +286,28 @@ export function holidayStateScope(state: AustralianState): HolidayScope {
   return HOLIDAY_STATES.find((item) => item.id === state)?.scope ?? "qld";
 }
 
-/** The holiday for this state. A state day is used ahead of a national day on the same date. Missing state means Queensland. */
+/** The published holiday for this state. A state day is used ahead of a national day on the same date. Missing state means Queensland. */
 export function holidayOn(iso: string, state: AustralianState = "QLD"): Holiday | undefined {
   const matches = HOLIDAYS_BY_DATE.get(iso) ?? [];
   const scope = holidayStateScope(state);
   const local = matches.find((item) => item.scope === scope);
   return local ?? matches.find((item) => item.scope === "national");
+}
+
+function hasDate(list: readonly string[] | undefined, iso: string): boolean {
+  return Boolean(list?.includes(iso));
+}
+
+/** The holiday that applies for this person: a local mark, or a statewide day they have not dismissed. */
+export function holidayForDay(iso: string, state: AustralianState, marks?: HolidayMarks): Holiday | undefined {
+  if (hasDate(marks?.localHolidays, iso)) {
+    return { date: iso, name: "Local public holiday", scope: holidayStateScope(state), partDay: false, local: true };
+  }
+  const published = holidayOn(iso, state);
+  if (!published || hasDate(marks?.dismissedHolidays, iso)) return undefined;
+  return published;
+}
+
+export function uniqueIsoDates(values: readonly string[]): string[] {
+  return [...new Set(values)].sort();
 }

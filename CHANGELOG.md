@@ -2,7 +2,18 @@
 
 What’s new in DeductaRoo. Plain language only.
 
-## [Unreleased]
+## [0.11.0] - 2026-12-27
+
+### Added
+
+- Summary and reports show the ATO question and myTax section for each figure.
+- The phone calendar uses compact day dots, with paint mode for a run of days.
+- First sign-in asks for the state, so public holidays match that place.
+- A local show day can be marked, and a statewide holiday can be turned off.
+
+### Fixed
+
+- The selected day outline on the phone calendar is no longer cut off.
 
 ## [0.10.0] - 2026-12-26
 

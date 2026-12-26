@@ -19,7 +19,7 @@ import {
   type MarketingScreenId,
 } from "@/lib/marketingSample";
 import { buildSummary } from "@/lib/summary";
-import type { CarLogbook, CarMethod, DepreciatingAsset, Expense, TripPreset, WfhMethod } from "@/lib/types";
+import type { CarLogbook, CarMethod, DayLog, DepreciatingAsset, Expense, TripPreset, WfhMethod } from "@/lib/types";
 
 const noop = () => undefined;
 
@@ -39,6 +39,8 @@ export function MarketingPreview({ screen, theme, changelogVersion }: { screen: 
   const [carMethod, setCarMethod] = useState<CarMethod>("cents");
   const [wfhMethod, setWfhMethod] = useState<WfhMethod>("fixed");
   const [logbook, setLogbook] = useState<CarLogbook | undefined>(undefined);
+  const [logs, setLogs] = useState<Record<string, DayLog>>(MARKETING_LOGS);
+  const [localHolidays, setLocalHolidays] = useState<string[]>([]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", true);
@@ -48,8 +50,8 @@ export function MarketingPreview({ screen, theme, changelogVersion }: { screen: 
   }, [theme]);
 
   const yearData = useMemo(
-    () => ({ ...MARKETING_YEAR_DATA, expenses, carMethod, wfhMethod, logbook }),
-    [expenses, carMethod, wfhMethod, logbook],
+    () => ({ ...MARKETING_YEAR_DATA, dayLogs: logs, expenses, carMethod, wfhMethod, logbook }),
+    [logs, expenses, carMethod, wfhMethod, logbook],
   );
   const summary = useMemo(() => {
     if (!ready) return null;
@@ -80,19 +82,40 @@ export function MarketingPreview({ screen, theme, changelogVersion }: { screen: 
       {screen === "hours" ? (
         <CalendarView
           year={MARKETING_YEAR}
-          logs={MARKETING_LOGS}
-          streakLogs={Object.values(MARKETING_LOGS)}
+          logs={logs}
+          streakLogs={Object.values(logs)}
           expenses={expenses}
           wfhMethod={wfhMethod}
           carMethod={carMethod}
           logbook={logbook}
           workDays={[1, 2, 3, 4, 5]}
           holidayState="QLD"
+          localHolidays={localHolidays}
+          dismissedHolidays={[]}
           achievementsEnabled
           monthlyGoalHours={undefined}
+          defaultHours={7.6}
           onMonthlyGoal={noop}
           onWfhMethod={setWfhMethod}
           onOpenDay={noop}
+          onSaveDay={(log) => setLogs((current) => ({ ...current, [log.date]: log }))}
+          onClearDay={(date) => {
+            setLogs((current) => {
+              const next = { ...current };
+              delete next[date];
+              return next;
+            });
+            setLocalHolidays((current) => current.filter((item) => item !== date));
+          }}
+          onMarkLocalHoliday={(date) => {
+            setLocalHolidays((current) => (current.includes(date) ? current : [...current, date]));
+            setLogs((current) => {
+              const next = { ...current };
+              delete next[date];
+              return next;
+            });
+          }}
+          onClearLocalHoliday={(date) => setLocalHolidays((current) => current.filter((item) => item !== date))}
         />
       ) : null}
       {screen === "expenses" ? (
