@@ -109,7 +109,7 @@ export const CATEGORY_HINTS: Record<ExpenseCategory, string> = {
   travel:
     "Flights, accommodation, and meals for nights away. This is not the drive to your usual workplace, and it is not a meal allowance.",
   car:
-    "Work kilometres at this year's cents per kilometre rate, up to 5,000 km for each car. Fuel and decline in value are already in the rate. A logbook is the other choice, on Expenses.",
+    "Work kilometres at this year's cents per kilometre rate, up to 5,000 km for each car. Fuel and decline in value are already in the rate. A logbook is the other choice, on Car.",
   "tax-affairs":
     "Tax agent fees, in the year you pay them. Choose litigation, or other costs of managing your tax affairs. ATO interest is left out.",
   other:

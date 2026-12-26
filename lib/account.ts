@@ -1,3 +1,4 @@
+import { cleanAccountName } from "@/lib/accountName";
 import { supabase } from "@/lib/supabase/client";
 import {
   createUserVaultBundle,
@@ -26,6 +27,7 @@ export function accountError(error: unknown): string {
   if (isUnconfirmedEmail(error)) return "Confirm your email first. Open the link we sent, then sign in.";
   if (lower.includes("rate limit")) return "Too many emails were asked for. Wait a while, then try again.";
   if (lower.includes("reauthentication") || lower.includes("nonce")) return "Sign out, sign in again, then change the password. A session older than a day has to be fresh.";
+  if (lower.includes("auth session missing") || lower.includes("session missing")) return "Sign in again.";
   if (lower.includes("different from the old")) return "Choose a password that is different from the current one.";
   if (lower.includes("already registered") || lower.includes("already been registered")) return "That email already has an account. Sign in instead.";
   if (error instanceof DOMException && error.name === "OperationError") return "That password or recovery key does not open this account.";
@@ -88,7 +90,7 @@ export async function signInAccount(email: string, password: string): Promise<st
 }
 
 export async function signUpAccount(email: string, password: string): Promise<{ recoveryKey: string | null; confirmEmail: boolean }> {
-  const { data, error } = await client().auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } });
+  const { data, error } = await client().auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: `${window.location.origin}/app` } });
   if (error) throw error;
   // Supabase sends no email and no error for an address that already has an account. It returns a user with no identities.
   if (data.user && data.user.identities?.length === 0) throw new Error("That email may already have an account. Sign in, or use Forgot password.");
@@ -97,7 +99,7 @@ export async function signUpAccount(email: string, password: string): Promise<{ 
 }
 
 export async function resendConfirmation(email: string) {
-  const { error } = await client().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+  const { error } = await client().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/app` } });
   if (error) throw error;
 }
 
@@ -163,7 +165,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 export async function sendPasswordReset(email: string) {
-  const { error } = await client().auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+  const { error } = await client().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/app` });
   if (error) throw error;
 }
 
@@ -183,6 +185,19 @@ export async function finishPasswordReset(newPassword: string, recoveryKey: stri
   const { error: saveError } = await client().from("profiles").update({ password_wrapped_key: passwordWrappedKey }).eq("id", userId);
   if (saveError) throw saveError;
   setVaultKey(vaultKey);
+}
+
+export async function saveAccountName(name: string): Promise<string> {
+  const cleaned = cleanAccountName(name);
+  if (!cleaned) throw new Error("Enter a name, up to 80 characters.");
+  const { error } = await client().auth.updateUser({ data: { full_name: cleaned, name_prompt_seen: true } });
+  if (error) throw error;
+  return cleaned;
+}
+
+export async function skipAccountNamePrompt(): Promise<void> {
+  const { error } = await client().auth.updateUser({ data: { name_prompt_seen: true } });
+  if (error) throw error;
 }
 
 export async function signOutAccount() {

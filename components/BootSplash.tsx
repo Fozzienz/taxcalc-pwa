@@ -63,6 +63,8 @@ export function BootSplash({ leaving }: { leaving: boolean }) {
           <img src="/assets/default/logo.svg" alt="DeductaRoo" width={696} height={547} className="theme-logo-default h-28 w-auto sm:h-32" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/retro/logo.svg" alt="DeductaRoo" width={768} height={573} className="theme-logo-retro h-28 w-auto sm:h-32" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/outback/logo.svg" alt="DeductaRoo" width={768} height={573} className="theme-logo-outback h-28 w-auto sm:h-32" />
           <p className="taxtrack-splash-copy mt-4 text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-[#94a3b8]">
             Australian Tax Deduction Log
           </p>

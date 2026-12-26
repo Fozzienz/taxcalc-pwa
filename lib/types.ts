@@ -184,6 +184,8 @@ export interface AppState {
     gamificationEnabled?: boolean;
     /** Saved trips for one-tap logging. Missing means none. */
     tripPresets?: TripPreset[];
+    /** Missing means the first-run rentals question has already been answered. */
+    rentalsPromptSeen?: boolean;
   };
   properties?: RentalProperty[];
   assets?: DepreciatingAsset[];

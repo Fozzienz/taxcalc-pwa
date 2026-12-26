@@ -10,18 +10,22 @@ What is in the app, and what is waiting. This is a working list, not a promise o
 - Sign-in is required before the summary. Email and password.
 - Vault key created in the browser. Password and recovery key wrap it. Supabase stores the wraps, salts, and ciphertext.
 - Signing in opens that account's encrypted records on the device. Later changes are encrypted and stored with the account.
-- Change password from Account. The new password re-wraps the vault. The recovery key stays the same.
+- Change password from the menu, under Security. The new password re-wraps the vault. The recovery key stays the same.
 - Sign-up confirmation and password reset use Supabase's built-in email. The confirmation link signs the browser in, and the first password entry then makes the vault, after Supabase accepts that password.
 - The vault key stays in memory only. A refresh asks for the password again. No device PIN or biometrics.
 
 ## Later
 
-- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are on production. The two-look fonts, the 1987 Retro look, greyscale exports, and the Section 7 checks are built and wait for release. Sign-in with an existing account still needs Adam to type the password.
-- A public marketing site, after the app has both looks. The plan is Phase 9. Decided: `/` is the marketing home, `/app` is the signed-in app, and there is no pricing page until the domain is owned. Payments later with Stripe.
+- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are on production. The two-look fonts, the 80's Retro look, greyscale exports, and the Section 7 checks are built and wait for release. Sign-in with an existing account still needs Adam to type the password.
+- A public marketing site. Phase 9 is built and waits for release: `/` is the marketing home, `/app` is the signed-in app, and there is no pricing page until the domain is owned. Payments later with Stripe.
+- A side-by-side comparison of a logbook year and the cents-per-kilometre rules, including the 91 cent rate. Later idea only. Do not build it until Adam asks.
+- Stripe payments, once the domain is owned. The app becomes payable. There is still no pricing page until then.
+- Admin free access, like StaxQ: Adam can give a person the app free forever, or free for a set number of months, then they need to pay. The simple account list is built. The free-access toggle is later.
+- The first sign-in asks for a name, then whether to turn on rentals. Choosing no on rentals leaves it off, and the menu can turn it on later. The menu, under Account, can add or change the name.
 
 ## DeductaRoo plan
 
-Status: decisions recorded 24 December 2026. Sections 1 to 6 are on production as 0.9.0. Section 7 is built and waits for release. Phase 9, the marketing site, is next.
+Status: decisions recorded 24 December 2026. Sections 1 to 6 are on production as 0.9.0. Section 7 and Phase 9 are built and wait for release. Phase 8 stays optional and unbuilt.
 
 Each section is its own branch and pull request, in order, with an entry under Unreleased in `CHANGELOG.md`. Historical changelog entries keep the TaxTrack name.
 
@@ -68,8 +72,8 @@ Fix: pass the whole year through, and add checks to `scripts/self-check.ts` for 
 - Everyone, including people already using the app, starts on the Default look with achievements on.
 - Look sits under Menu, Display. Achievements sits under Menu, Features. No header button.
 - The look stays on the device. The achievements switch syncs, encrypted, with the other settings.
-- Retro is always dark. While it is on, Light and System wait.
-- Both looks use `logo-horizontal.svg` in the header from 360px, and `logo-mark.svg` below that. Splash and sign-in use `logo.svg`. On a phone the logo takes the space the header controls leave, up to 185px.
+- Retro and Outback Australia stay dark. While either is on, Light and System wait.
+- All three looks use `logo-horizontal.svg` in the header, including on a phone, so the DeductaRoo name stays visible. Splash and sign-in use `logo.svg`. On a phone the logo shrinks into the space the header controls leave.
 - The mileage track is for one car, because the 5,000 km cap is for each car. A Logbook year shows kilometres and logbook progress, with no 5,000 km track.
 - A quick trip saves a trip dated today, with the saved purpose, and offers Undo.
 - The monthly working-from-home goal stays off until it is set. A week of only leave or public holidays does not break a streak. Working-from-home badges count hours, including in an Actual costs year.
@@ -90,7 +94,7 @@ Fix: pass the whole year through, and add checks to `scripts/self-check.ts` for 
 | --- | --- |
 | Logos | `components/BrandLogo.tsx`, `components/BootSplash.tsx`, `components/InstantBootSplash.tsx`, `components/AuthScreen.tsx` |
 | Titles, sharing tags, icons | `app/layout.tsx`, `app/manifest.ts`, and the titles in `app/{changelog,faq,privacy,terms}/page.tsx` |
-| Screen copy | `components/{AccountModal,AppShell,AssetManager,AuthScreen,ChangelogBell,ChangelogScreen,DeleteAccountModal,ExpenseManager,LegalDocument,MenuDrawer,PrivacyScreen,ReceiptPreview,RentalManager,TermsScreen}.tsx`, `app/faq/page.tsx` |
+| Screen copy | `components/{AccountModal,AppShell,AssetManager,AuthScreen,CarManager,ChangelogBell,ChangelogScreen,DeleteAccountModal,ExpenseManager,LegalDocument,MenuDrawer,PrivacyScreen,ReceiptPreview,RentalManager,TermsScreen}.tsx`, `app/(marketing)/faq/page.tsx` |
 | Messages and notes | `lib/{account,ato-rules,backup,deleteAccount,storage,summary,syncRecords}.ts` |
 | Report headings and file names | `lib/{report,reportWorkbook,backup,backupZip}.ts`, `lib/generateTaxTrackReport.tsx`, `components/TaxTrackReportPdf.tsx` |
 | Project files | `README.md`, `BLUEPRINT.md`, `.cursor/rules/match-staxq-ui.mdc`, expected text in `scripts/self-check.ts` |
@@ -127,23 +131,23 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 ### Section 2: two looks and the achievements switch
 
 - New: `lib/themeAssets.ts` with `getThemeAsset(theme, relativePath)`, plus the header logo.
-- `lib/display.ts`, `hooks/useDisplay.ts`, `components/DisplayApplier.tsx`, `app/layout.tsx`: store `uiTheme` (`default` or `retro`) and set `data-theme="retro"` before first paint, so the page does not flash.
+- `lib/display.ts`, `hooks/useDisplay.ts`, `components/DisplayApplier.tsx`, `app/layout.tsx`: store `uiTheme` (`default`, `retro`, or `outback`) and set `data-theme` before first paint, so the page does not flash. Outback Australia stays dark, like Retro.
 - `app/globals.css`: under `html[data-theme="retro"]`, point the app's existing tokens at the pack's retro colours. Components keep their classes, and Default does not change. Add the faint grid. The `main[data-section]` accents need retro values.
 - `uiTheme` stays on the device, beside the current theme. `gamificationEnabled` defaults on and syncs as an optional setting in `lib/types.ts`, `lib/backup.ts` (validate, export, restore, merge), and `hooks/useTaxStore.ts`.
 - `components/MenuDrawer.tsx`: Look goes under Display, beside the existing Theme (Dark, Light, System). Achievements goes under Features, beside Rental Properties. The phone header is already full.
-- Retro is dark only. While it is on, Light and System wait. Splash and sign-in use `logo.svg`.
+- Retro and Outback Australia are dark only. While either is on, Light and System wait. Splash and sign-in use `logo.svg`.
 - The reduced-motion rule in `app/globals.css` already covers the whole app. Movement driven by JavaScript must check it as well.
-- The two-look fonts are in Section 7. Default is Plus Jakarta Sans. Retro uses Plus Jakarta Sans for body copy, Oxanium for headings, and Space Mono for figures.
+- The look fonts are in Section 7. Default and Outback Australia use Plus Jakarta Sans. Retro uses Plus Jakarta Sans for body copy, Oxanium for headings, and Space Mono for figures.
 
 ### Section 3: car kilometres
 
 - New: `components/MileageHero.tsx` and `lib/achievements.ts` (shared with Sections 4 and 6).
-- `components/ExpenseManager.tsx`: the card sits above the expense list. `lib/car.ts` already supplies kilometres, claimable kilometres, and dollars through `summariseCar`. The rate is `year.carCentsPerKm`.
+- `components/CarManager.tsx`: Car is its own section. The method switch, the track, and the trip list sit there. `lib/car.ts` already supplies kilometres, claimable kilometres, and dollars through `summariseCar`. The rate is `year.carCentsPerKm`.
 - The 5,000 km cap is for each car, so the track is for one car, with a picker when there are more. A combined track would show the wrong claim.
 - In a Logbook year the cap does not apply. Show kilometres and logbook progress, with no 5,000 km track.
 - The dollar figure comes from the same function as the summary, so they always agree.
 - Quick trips: `tripPresets` (label, kilometres, car, purpose) as an optional list in `lib/types.ts`, `lib/backup.ts`, and `hooks/useTaxStore.ts`. One tap saves a trip dated today through `saveExpense`, with the saved purpose, and offers Undo. It works in both car methods and sits beside "Use a trip again".
-- A trip, and a logbook running cost, is added on Car kilometres. Add expense starts with Category and does not offer Car. Opening a saved car record from the list opens that same car form.
+- A trip, and a logbook running cost, is added on Car. Add expense starts with Category and does not offer Car. Opening a saved car record from the Car list, or from Summary, opens that same car form.
 - With achievements off: a plain progress bar. Quick trips stay, because they are a tool.
 
 ### Section 4: working from home
@@ -196,7 +200,7 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 - `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `scripts/self-check.ts`.
 - Light and dark browser tabs, the installed manifest, and maskable icons.
 - Sign in with an existing account, and unlock with an existing `TAXTRACK-` recovery key. Adam types the passwords.
-- Default, Retro, and achievements on and off, at phone and desktop widths, with reduced motion on.
+- Default, Retro, Outback Australia, and achievements on and off, at phone and desktop widths, with reduced motion on.
 - Totals on screen, in the PDF, and in Excel match, for each working-from-home and car method.
 - An old TaxTrack zip and an old `daybook` file still read. Until Phase 8, that check uses the existing zip reader, because the app has no import screen.
 
@@ -210,19 +214,21 @@ Not part of Section 1. Build it only if Adam asks.
 
 ### Phase 9: marketing site
 
-Build this after the app has both looks, so the pictures are of the real screens. Same format as the StaxQ marketing site: a public home page, then the app. DeductaRoo colours and copy. Leave out StaxQ-only pieces such as pricing, billing, bullion, free calculators, Trustpilot, and the help assistant.
+Built. Same format as the StaxQ marketing site: a public home page, then the app. DeductaRoo colours and copy. Leave out StaxQ-only pieces such as pricing, billing, bullion, free calculators, Trustpilot, and the help assistant.
 
-Today `/` is the signed-in app (`app/page.tsx`, `components/AppShell.tsx`, `components/AuthScreen.tsx`). Help, terms, privacy, and the changelog already exist as their own pages.
+`/` is the marketing home. `/app` is the signed-in app. Help, terms, privacy, and the changelog sit on the marketing layout. The pictures are live views of the real screens, with sample records, so they change when the app changes.
 
 - Decided: public `/` is the marketing home, and the signed-in app moves to `/app`, the same split StaxQ uses.
 - Decided: sign-up only for now, with no pricing page, until the domain is owned. Payments are planned later with Stripe.
-- Home page, in this order: short hero, Get started and Sign in, a security strip, real screenshots, why cards, then a closing sign-up.
-- The marketing site itself uses the modern Default look. It does not switch to Retro.
-- Screenshots are of the real app, with sample records, on a phone and on a desktop. Show the summary, working from home, expenses, car, and assets. Each picture shows the Default look and the Retro look side by side.
+- Home page, in this order: short hero, Get started and Sign in, a security strip, real screenshots, a few badges, why cards, then a closing sign-up.
+- The marketing site itself uses the modern Default look. It does not switch to Retro or Outback Australia.
+- Screenshots are of the real app, with sample records, on a phone and on a desktop. Desktop pictures use the desktop layout, including the section bar. Phone pictures use the phone layout, including the bottom bar. Show the summary, working from home, expenses, car, and assets. The section bar includes Car. The car pictures show the full scenic track, including the top of the scene, planted kilometre signs, the car on the left-hand side of the road, and the quick trips. The Outback track has a sunrise. The sample car sits around 1,200 km. A look switch shows Default, 80's Retro, or Outback Australia, one at a time. The look and Desktop or Phone switches stay in view while those pictures scroll.
 - Those screenshots, and the information beside them, must keep up with the live app. When a screen, label, or figure in the app changes, the marketing pictures and the wording change with it.
 - Header and footer link to Help, Changelog, Terms, and Privacy. Keep "Australian Tax Deduction Log" and "Independent of the ATO". Say it is not tax advice and does not lodge.
+- The live pictures include the changelog bell. The Next.js development mark stays out of those pictures.
+- The badges section plays the unlock that appears when a milestone is reached. The badge pictures follow the look chosen for the screens.
 - Sign-up keeps the current rule in `components/AuthScreen.tsx`: the Terms and Privacy Policy box must be ticked before Create account works. The marketing Get started button opens that sign-up.
-- Files: new marketing pages and components, `app/page.tsx`, `app/layout.tsx`, `components/AuthScreen.tsx`, `components/AppShell.tsx`.
+- Files: `app/(marketing)/`, `app/app/page.tsx`, `app/preview/`, `components/marketing/`, `app/layout.tsx`, `components/AuthScreen.tsx`, `components/AppShell.tsx`.
 
 ## Supabase
 
@@ -231,5 +237,7 @@ Today `/` is the signed-in app (`app/page.tsx`, `components/AppShell.tsx`, `comp
 - Site URL `https://taxcalc-pwa.vercel.app`
 - Redirect URLs include `http://localhost:3001` and `https://taxcalc-pwa.vercel.app`
 - Tables `profiles`, `encrypted_records`, `encrypted_receipts`, with row level security.
+- The first sign-in asks for a name. It is stored with the sign-in as `full_name`, not in the encrypted records. The menu, under Account, can add or change it. The admin list reads that name.
+- Admin page at `/admin`, for `fozzienz@hotmail.com` until Adam changes that email. It lists name, email, sign-up date, and last sign-in. Delete asks the admin to type that account's email, then removes the receipts, encrypted records, profile, and Supabase sign-in. The admin cannot delete their own account from that page. The list and delete need `SUPABASE_SERVICE_ROLE_KEY` on the server. That key stays out of the browser. The signed-in app shows an Admin pill in the header for that account. The menu does not list Admin.
 - Delete account uses `public.delete_own_account()`. Run `supabase/delete_own_account.sql` once in the SQL editor. It removes the signed-in user, and the three tables follow.
 - A password-reset link must land on one of those addresses. If it does not, add that full address under Authentication → URL Configuration.

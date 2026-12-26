@@ -35,7 +35,7 @@ export function PrivacyScreen() {
 
       <LegalSection id="collect" title="2. What is collected">
         <p>
-          <strong className="text-paper">Account.</strong> An email address, the sign-in record, and the times you sign in. The password is handled by the sign-in service. DeductaRoo does not keep a readable copy of it.
+          <strong className="text-paper">Account.</strong> An email address, a name if you add one, the sign-in record, and the times you sign in. The password is handled by the sign-in service. DeductaRoo does not keep a readable copy of it. The name is stored with the sign-in, not inside the encrypted records.
         </p>
         <p>
           <strong className="text-paper">Encrypted records.</strong> Income years, hours, expenses, assets, rentals, settings, and receipt files are encrypted in your browser before they are stored. We receive ciphertext, plus the wrapped key material needed for the app to open it on a device where you have the password or the recovery key. We do not receive the password, the recovery key, or the records in a form anyone can read.
@@ -71,7 +71,7 @@ export function PrivacyScreen() {
           <li>If both the password and the recovery key are lost, the records cannot be recovered. That is the design, not a support delay.</li>
         </ul>
         <p>
-          <strong className="text-paper">What can still be seen</strong> is the account email, the fact that an encrypted blob exists, its size, and the sign-in timestamps. That metadata is personal information. It is not the contents of the vault.
+          <strong className="text-paper">What can still be seen</strong> is the account email, the name if you added one, the fact that an encrypted blob exists, its size, and the sign-in timestamps. That metadata is personal information. It is not the contents of the vault.
         </p>
       </LegalSection>
 
@@ -84,14 +84,14 @@ export function PrivacyScreen() {
       </LegalSection>
 
       <LegalSection id="retention" title="6. How long it is kept">
-        <p>The account email and the encrypted records stay while the account exists. Delete account and data, in the menu, removes the sign-in and the stored records. That deletion is permanent.</p>
+        <p>The account email, the name, and the encrypted records stay while the account exists. Delete account and data, in the menu, removes the sign-in and the stored records. That deletion is permanent. The admin can also remove an account and its stored records.</p>
         <p>A zip, Excel, or PDF file you have already downloaded stays wherever you saved it. DeductaRoo cannot delete a copy on your computer.</p>
         <p>Operational logs are kept only as long as the host and the sign-in service keep them for security.</p>
       </LegalSection>
 
       <LegalSection id="rights" title="7. Your rights">
         <p>
-          You can see the email on the account, and you can delete the account yourself. Because the records are encrypted with keys we do not have, we cannot decrypt them to send you a copy. Export from inside the app while it is unlocked.
+          You can see the email and the name on the account, change the name in the menu, and delete the account yourself. Because the records are encrypted with keys we do not have, we cannot decrypt them to send you a copy. Export from inside the app while it is unlocked.
         </p>
         <p>
           A small operator under the Privacy Act’s turnover threshold is not always an APP entity. This policy is published anyway. Access and deletion of the account are the tools in the app. If you believe the email or the account metadata has been mishandled, you can complain to the Office of the Australian Information Commissioner.

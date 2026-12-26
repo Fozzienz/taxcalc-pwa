@@ -30,6 +30,31 @@ html.dark {
   color-scheme: dark;
 }
 
+html[data-theme="outback"] {
+  --dr-font-display: var(--font-sans), system-ui, sans-serif;
+  --dr-font-figure: var(--font-sans), system-ui, sans-serif;
+  --dr-bg-canvas: #120e0b;
+  --dr-bg-surface: #1b1511;
+  --dr-bg-elevated: #241c16;
+  --dr-border: rgba(217, 107, 67, 0.48);
+  --dr-accent-primary: #d96b43;
+  --dr-accent-secondary: #eab308;
+  --dr-accent-success: #4ade80;
+  --dr-text-primary: #fefce8;
+  --dr-text-muted: #d6c7b8;
+  --dr-glow-card: 0 0 0 1px rgba(217, 107, 67, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --ink: var(--dr-bg-canvas);
+  --panel: var(--dr-bg-surface);
+  --line: #6b4334;
+  --mint: var(--dr-accent-primary);
+  --gold: var(--dr-accent-secondary);
+  --rose: #f0a090;
+  --sky: var(--dr-accent-success);
+  --fog: var(--dr-text-muted);
+  --paper: var(--dr-text-primary);
+  color-scheme: dark;
+}
+
 html[data-theme="retro"] {
   --dr-font-display: var(--font-retro), var(--font-sans), sans-serif;
   --dr-font-figure: var(--font-mono), ui-monospace, monospace;
@@ -97,14 +122,16 @@ textarea {
 }
 
 /* The phone section bar stays compact when the text size is large. */
-.taxtrack-tabbar button {
+.taxtrack-tabbar button,
+.taxtrack-tabbar span {
   font-size: 10px;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: 0;
 }
 
-.taxtrack-tabbar button span {
+.taxtrack-tabbar button span,
+.taxtrack-tabbar > div > span > span {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -145,6 +172,11 @@ input::-ms-clear {
   outline-offset: 2px;
 }
 
+/* Keep the Next.js development mark out of the marketing pictures. */
+nextjs-portal {
+  display: none !important;
+}
+
 .brand-logo-dark {
   display: none;
 }
@@ -158,7 +190,9 @@ html.dark .brand-logo-dark {
 }
 
 .brand-logo-retro,
-.theme-logo-retro {
+.theme-logo-retro,
+.brand-logo-outback,
+.theme-logo-outback {
   display: none;
 }
 
@@ -172,6 +206,18 @@ html[data-theme="retro"] .brand-logo-retro {
 }
 
 html[data-theme="retro"] .theme-logo-retro {
+  display: block;
+}
+
+html[data-theme="outback"] .brand-logo-default,
+html[data-theme="outback"] .theme-logo-default,
+html[data-theme="outback"] .brand-logo-retro,
+html[data-theme="outback"] .theme-logo-retro {
+  display: none;
+}
+
+html[data-theme="outback"] .brand-logo-outback,
+html[data-theme="outback"] .theme-logo-outback {
   display: block;
 }
 
@@ -246,6 +292,268 @@ html[data-theme="retro"] .dr-tick-on {
 html[data-theme="retro"] .dr-undo-toast {
   border-color: var(--dr-neon-pink);
   box-shadow: 0 0 18px rgba(255, 42, 133, 0.4);
+}
+
+html[data-theme="outback"] body {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(217, 107, 67, 0.1), transparent 42%),
+    radial-gradient(circle at 82% 78%, rgba(234, 179, 8, 0.08), transparent 46%),
+    repeating-radial-gradient(circle at 50% 40%, transparent 0, transparent 26px, rgba(217, 107, 67, 0.05) 27px, transparent 28px),
+    var(--ink);
+}
+
+html[data-theme="outback"] header {
+  border-bottom-color: rgba(217, 107, 67, 0.45);
+}
+
+html[data-theme="outback"] .dr-bar,
+html[data-theme="outback"] .dr-progress-fill {
+  background: linear-gradient(90deg, #d96b43 0%, #eab308 100%);
+}
+
+html[data-theme="outback"] .dr-road {
+  border: 1.5px solid rgba(217, 107, 67, 0.7);
+  background: #1b1511;
+  box-shadow: inset 0 0 0 1px rgba(234, 179, 8, 0.18);
+}
+
+html[data-theme="outback"] .dr-track {
+  background: #5a3424;
+}
+
+html[data-theme="outback"] .dr-checkpoint {
+  border-color: #eab308;
+  color: #eab308;
+}
+
+html[data-theme="outback"] nav[aria-label="Sections"] button[aria-current="page"] {
+  border-color: #d96b43;
+  background: rgba(217, 107, 67, 0.14);
+  color: #eab308;
+}
+
+html[data-theme="outback"] .dr-road-sign {
+  border: 2px solid #fefce8;
+  background: #166534;
+  color: #fefce8;
+  box-shadow: inset 0 0 0 2px #eab308;
+}
+
+.dr-mile-sign {
+  min-width: 2.4rem;
+  border-radius: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--mint) 70%, white);
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  padding: 0.2rem 0.28rem;
+  text-align: center;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.dr-mile-sign-on {
+  border-color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 28%, var(--panel));
+}
+
+.dr-mile-marker {
+  bottom: 40%;
+}
+
+.dr-mile-pole {
+  margin-top: 0.15rem;
+  width: 2px;
+  height: 3.1rem;
+  background: color-mix(in srgb, var(--paper) 78%, transparent);
+}
+
+html[data-theme="outback"] .dr-mile-marker {
+  bottom: 34%;
+}
+
+html[data-theme="outback"] .dr-road-scene::before,
+html[data-theme="outback"] .dr-road-scene::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+
+html[data-theme="outback"] .dr-road-scene::before {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 86% 38% at 42% 54%, rgba(255, 154, 64, 0.5), transparent 70%),
+    linear-gradient(180deg, transparent 28%, rgba(217, 92, 42, 0.16) 46%, rgba(255, 176, 72, 0.28) 54%, transparent 66%);
+}
+
+html[data-theme="outback"] .dr-road-scene::after {
+  left: 42%;
+  bottom: 47%;
+  width: 6.2rem;
+  height: 3.3rem;
+  transform: translateX(-50%);
+  border-radius: 6.2rem 6.2rem 0 0;
+  background: radial-gradient(ellipse at 50% 100%, #ffe7a3 0%, #ffb347 42%, #f97316 68%, transparent 78%);
+  box-shadow:
+    0 0 26px rgba(255, 176, 72, 0.8),
+    0 -8px 48px rgba(249, 115, 22, 0.4);
+}
+
+html[data-theme="retro"] .dr-mile-sign {
+  border-color: var(--dr-neon-cyan);
+  background: rgba(9, 7, 24, 0.78);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+}
+
+html[data-theme="retro"] .dr-mile-sign-on {
+  border-color: var(--dr-neon-pink);
+  box-shadow: 0 0 10px rgba(255, 42, 133, 0.45);
+}
+
+html[data-theme="retro"] .dr-mile-pole {
+  background: var(--dr-neon-cyan);
+}
+
+html[data-theme="outback"] .dr-mile-sign {
+  border-color: #fefce8;
+  background: #166534;
+  color: #fefce8;
+  box-shadow: inset 0 0 0 1px #eab308;
+}
+
+html[data-theme="outback"] .dr-mile-sign-on {
+  background: #7c4a2d;
+  box-shadow: inset 0 0 0 1px #eab308;
+}
+
+html[data-theme="outback"] .dr-mile-pole {
+  background: #fefce8;
+  height: 1.8rem;
+}
+
+.dr-road .dr-bar {
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 100%);
+}
+
+.dr-road-photo {
+  object-position: center 58%;
+}
+
+/* The Default moon, pinned to the same patch of sky in the road photo at every crop. */
+html:not([data-theme="retro"]):not([data-theme="outback"]) .dr-road-scene::before {
+  --dr-photo-h: max(100cqh, 56.25cqw);
+  content: "";
+  position: absolute;
+  left: calc(50cqw - var(--dr-photo-h) * 0.231);
+  top: calc(58cqh - var(--dr-photo-h) * 0.215);
+  z-index: 1;
+  width: calc(var(--dr-photo-h) * 0.25);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background:
+    url("/assets/default/moon.webp") center / 20% no-repeat,
+    radial-gradient(circle, rgba(206, 224, 240, 0.34) 9%, rgba(190, 214, 236, 0.12) 20%, rgba(180, 206, 232, 0.04) 40%, transparent 62%);
+}
+
+/* The car is pinned to the road photo, not the box, so every crop keeps the wheels in the lane.
+   The photo covers the box at 16:9 and sits at 58% vertically (see .dr-road-photo). */
+.dr-road-scene {
+  container-type: size;
+}
+
+.dr-car {
+  --dr-photo-h: max(100cqh, 56.25cqw);
+  --dr-wheel-line: 0.706;
+  --dr-car-w: calc(var(--dr-photo-h) * 0.292);
+  width: var(--dr-car-w);
+  bottom: calc(42cqh + var(--dr-photo-h) * (0.58 - var(--dr-wheel-line)));
+}
+
+html[data-theme="retro"] .dr-car {
+  --dr-wheel-line: 0.724;
+  --dr-car-w: calc(var(--dr-photo-h) * 0.254);
+}
+
+html[data-theme="outback"] .dr-car {
+  --dr-car-w: max(4.6rem, calc(var(--dr-photo-h) * 0.294));
+  bottom: 1%;
+}
+
+.dr-car-dust {
+  display: none;
+}
+
+/* A soft cone whose point sits on the headlamp. */
+.dr-car-beam {
+  --dr-beam: rgba(226, 242, 255, 0.85);
+  position: absolute;
+  left: 95%;
+  top: 50%;
+  z-index: 0;
+  width: 95%;
+  height: 150%;
+  background: conic-gradient(from 74deg at 0 50%, transparent 0deg, var(--dr-beam) 13deg, var(--dr-beam) 19deg, transparent 32deg, transparent 360deg);
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent);
+  mask-image: linear-gradient(90deg, #000, transparent);
+  transform: translateY(-50%) rotate(4deg);
+  transform-origin: 0 50%;
+}
+
+html[data-theme="retro"] .dr-car-beam {
+  --dr-beam: rgba(255, 244, 214, 0.9);
+  left: 96%;
+  top: 68%;
+}
+/* A still plume from the rear tyre. It scales with the ute. */
+html[data-theme="outback"] .dr-car-dust {
+  display: block;
+  position: absolute;
+  left: -70%;
+  bottom: calc(var(--dr-car-w) * -0.025);
+  z-index: 1;
+  width: 150%;
+  aspect-ratio: 900 / 210;
+  background: url("/assets/outback/dust.webp") center / 100% 100% no-repeat;
+}
+
+html[data-theme="outback"] .dr-car-beam {
+  --dr-beam: rgba(255, 214, 140, 0.5);
+  top: 50%;
+}
+
+@media (min-width: 640px) {
+  .dr-mile-sign {
+    min-width: 3.4rem;
+    padding: 0.28rem 0.4rem;
+    font-size: 10px;
+  }
+
+  .dr-mile-pole {
+    height: 4.1rem;
+  }
+
+  html[data-theme="outback"] .dr-mile-pole {
+    height: 2.2rem;
+  }
+}
+
+html[data-theme="outback"] .dr-dep-past {
+  border-color: #d96b43;
+  background: rgba(217, 107, 67, 0.16);
+}
+
+html[data-theme="outback"] .dr-dep-now {
+  border-color: #eab308;
+  background: rgba(234, 179, 8, 0.16);
+}
+
+html[data-theme="outback"] .dr-dep-later {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
 }
 
 @keyframes deductaroo-undo-toast {
@@ -364,12 +672,14 @@ html[data-theme="retro"] .dr-undo-toast {
 main[data-section="dashboard"] { --section: #0284c7; }
 main[data-section="calendar"] { --section: #059669; }
 main[data-section="expenses"] { --section: #d97706; }
+main[data-section="car"] { --section: #0891b2; }
 main[data-section="assets"] { --section: #e11d48; }
 main[data-section="rentals"] { --section: #7c3aed; }
 
 html.dark main[data-section="dashboard"] { --section: #38bdf8; }
 html.dark main[data-section="calendar"] { --section: #34d399; }
 html.dark main[data-section="expenses"] { --section: #fcd34d; }
+html.dark main[data-section="car"] { --section: #67e8f9; }
 html.dark main[data-section="assets"] { --section: #fda4af; }
 html.dark main[data-section="rentals"] { --section: #c4b5fd; }
 
@@ -389,6 +699,17 @@ html[data-theme="retro"] main[data-section] .panel {
     0 0 18px rgba(255, 42, 133, 0.22),
     inset 0 0 0 1.5px rgba(0, 240, 255, 0.55),
     inset 0 0 14px rgba(0, 240, 255, 0.14);
+}
+
+html[data-theme="outback"] .panel,
+html[data-theme="outback"] main[data-section] .panel,
+html[data-theme="outback"] .dr-theme-surface {
+  border: 1.5px solid var(--dr-border);
+  background-color: var(--dr-bg-surface);
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(217, 107, 67, 0.08), transparent 48%),
+    radial-gradient(circle at 82% 78%, rgba(234, 179, 8, 0.06), transparent 52%);
+  box-shadow: var(--dr-glow-card);
 }
 
 .pb-safe {
@@ -448,6 +769,15 @@ html[data-theme="retro"] #taxtrack-instant-boot-splash {
 
 html[data-theme="retro"] .taxtrack-splash-progress {
   background: linear-gradient(90deg, var(--dr-neon-pink), var(--dr-neon-cyan));
+}
+
+html[data-theme="outback"] .taxtrack-splash,
+html[data-theme="outback"] #taxtrack-instant-boot-splash {
+  background: var(--ink) !important;
+}
+
+html[data-theme="outback"] .taxtrack-splash-progress {
+  background: linear-gradient(90deg, #d96b43, #eab308);
 }
 
 .taxtrack-splash-leave {

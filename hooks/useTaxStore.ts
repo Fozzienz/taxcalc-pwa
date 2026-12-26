@@ -307,6 +307,9 @@ function createApi(snapshot: Snapshot) {
     setRentalProperties(enabled: boolean) {
       update((current) => ({ ...current, settings: { ...current.settings, rentalProperties: enabled } }));
     },
+    answerRentalsPrompt(enabled: boolean) {
+      update((current) => ({ ...current, settings: { ...current.settings, rentalProperties: enabled, rentalsPromptSeen: true } }));
+    },
     setGamificationEnabled(enabled: boolean) {
       update((current) => ({ ...current, settings: { ...current.settings, gamificationEnabled: enabled } }));
     },

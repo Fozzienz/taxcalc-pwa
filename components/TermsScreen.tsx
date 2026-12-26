@@ -141,7 +141,7 @@ export function TermsScreen() {
           <Link href="/privacy" className="font-semibold text-mint hover:underline">
             Privacy Policy
           </Link>{" "}
-          explains the email address, the encrypted records, and the companies that host them. DeductaRoo does not collect a tax file number.
+          explains the email address, the name if you add one, the encrypted records, and the companies that host them. DeductaRoo does not collect a tax file number.
         </p>
         <p>These terms can be updated. A material change will show on this page with a new date. Using the service after that date means you accept the change, where the law allows that.</p>
         <p>If a sentence in these terms cannot be enforced, it is read down or removed only as far as needed. The rest stays in force. The sections on advice, lost passwords, liability, consumer law, and governing law still apply after an account ends.</p>

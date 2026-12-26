@@ -60,13 +60,13 @@ export const viewport: Viewport = {
   userScalable: false,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-AU" className={`${fontSans.variable} ${fontRetro.variable} ${fontMono.variable} h-full`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var u=localStorage.getItem('taxtrack_ui_theme');var retro=u==='retro';var t=localStorage.getItem('taxtrack_theme');var d=retro||t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';if(retro)document.documentElement.setAttribute('data-theme','retro');else document.documentElement.removeAttribute('data-theme');var s=localStorage.getItem('taxtrack_text_scale');document.documentElement.style.fontSize=s==='small'?'14px':s==='large'?'18px':'16px';}catch(e){document.documentElement.classList.add('dark');}})();`,
+            __html: `(function(){try{var p=location.pathname;var preview=p==='/preview'||p.indexOf('/preview/')===0;var app=p==='/app'||p.indexOf('/app/')===0;var u=localStorage.getItem('taxtrack_ui_theme');var look=u==='retro'||u==='outback'?u:'default';var t=localStorage.getItem('taxtrack_theme');if(preview){var q=new URLSearchParams(location.search);var asked=q.get('theme');look=asked==='retro'||asked==='outback'?asked:'default';t='dark';}else if(!app){look='default';}var locked=look==='retro'||look==='outback';var d=locked||t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';if(locked)document.documentElement.setAttribute('data-theme',look);else document.documentElement.removeAttribute('data-theme');var s=localStorage.getItem('taxtrack_text_scale');document.documentElement.style.fontSize=s==='small'?'14px':s==='large'?'18px':'16px';}catch(e){document.documentElement.classList.add('dark');}})();`,
           }}
         />
       </head>

@@ -22,6 +22,9 @@ import { summariseCar, summariseLogbook } from "../lib/car";
 import { attachedReceiptCount, auditReadiness, evaluateBadges, expenseFromTripPreset, mileageForCar, monthWfhHours, nextCheckpoint, wfhClaimDollars, wfhWeekStreak, weekStart } from "../lib/achievements";
 import { createUserVaultBundle, decryptJson, encryptJson, normalizeRecoveryKey, rewrapVaultForNewPassword, unlockVaultWithPassword, unlockVaultWithRecoveryKey } from "../lib/crypto/vaultCrypto";
 import * as XLSX from "xlsx";
+import { MARKETING_SCREENS, marketingFacts } from "../lib/marketingSample";
+import { isAdminEmail } from "../lib/adminAccess";
+import { accountNameFromMetadata, cleanAccountName, namePromptAnswered } from "../lib/accountName";
 import type { DepreciatingAsset, Expense, YearData } from "../lib/types";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -358,6 +361,12 @@ for (const [name, value] of Object.entries(PDF_PRINT)) {
 }
 assert(pngIsGreyscale("public/deductaroo-logo-print.png") && pngIsGreyscale("public/deductaroo-mark.png"), "the print logos are greyscale");
 assert(pngIsOpaque("public/apple-touch-icon.png"), "the Apple touch icon is opaque");
+const marketing = marketingFacts();
+assert(MARKETING_SCREENS.map((screen) => screen.id).join(",") === "summary,hours,expenses,car,assets", "the marketing pictures are the five real screens");
+assert(marketing.wfhHours === 22.8, "the marketing sample keeps the three working-from-home days");
+assert(marketing.wfhDollars === 15, "22.8 hours at 70 cents enter as $15");
+assert(marketing.carKilometres === 1200 && marketing.carDollars === 1092, "1,200 kilometres at 91 cents enter as $1,092");
+assert(readFileSync("app/manifest.ts", "utf8").includes('start_url: "/app"'), "the installed app opens the organiser");
 const longReport: YearData = {
   dayLogs: reportData.dayLogs,
   expenses: Array.from({ length: 40 }, (_, index) =>
@@ -397,6 +406,11 @@ const kept = validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26"
 assert(kept.ok && kept.data.settings.rentalProperties === false && kept.data.properties.length === 0 && kept.data.settings.workDays.join(",") === "1,2,3,4,5", "an older backup without rentals still opens");
 assert(kept.ok && kept.data.assets.length === 0, "an older backup without assets still opens");
 assert(kept.ok && kept.data.settings.gamificationEnabled === true, "an older backup starts with achievements on");
+assert(kept.ok && kept.data.settings.rentalsPromptSeen === true, "an older backup does not ask about rentals again");
+assert(isAdminEmail("Fozzienz@hotmail.com") && !isAdminEmail("someone@example.com"), "only the admin email opens the admin list");
+assert(cleanAccountName("  Ada  Lovelace  ") === "Ada Lovelace" && cleanAccountName("   ") === null, "a name is trimmed and empty names are refused");
+assert(accountNameFromMetadata({ full_name: "Ada Lovelace" }) === "Ada Lovelace", "the admin list reads the saved name");
+assert(!namePromptAnswered({}) && namePromptAnswered({ name_prompt_seen: true }) && namePromptAnswered({ full_name: "Ada" }), "the name question is asked until it is answered");
 const laterCopy = validateBackup({
   app: "taxtrack",
   version: 1,
@@ -414,15 +428,16 @@ const laterCopy = validateBackup({
 assert(laterCopy.ok && laterCopy.data.settings.gamificationEnabled === false, "a later settings field does not stop the backup opening");
 assert(laterCopy.ok && laterCopy.data.years["2025-26"].expenses[0]?.amount === 40, "losing an unknown setting leaves the tax records");
 assert(laterCopy.ok && !("laterSetting" in laterCopy.data.settings), "an unknown setting is dropped");
-const faq = readFileSync("app/faq/page.tsx", "utf8");
+const faq = readFileSync("app/(marketing)/faq/page.tsx", "utf8");
 const privacy = readFileSync("components/PrivacyScreen.tsx", "utf8");
 assert(faq.includes("it is not encrypted, so an accountant can open it"), "the FAQ says the zip is not encrypted");
 assert(privacy.includes("A zip, Excel, or PDF you download is not encrypted"), "the privacy page says a downloaded report is not encrypted");
 assert(!validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26", settings: { defaultWfhHours: 7.6, gamificationEnabled: "yes" }, years: { "2025-26": { dayLogs: [], expenses: [] } } }).ok, "an achievements switch that is not on or off is rejected");
-assert(parseUiTheme(null) === "default" && parseUiTheme("retro") === "retro" && parseUiTheme("neon") === "default", "the look defaults to Default");
-assert(getThemeAsset("retro", "car.svg") === "/assets/retro/car.svg", "a themed file stays under that look");
-assert(headerLogo("default", true) === "/assets/default/logo-mark.svg" && headerLogo("retro", true) === "/assets/retro/logo-mark.svg" && headerLogo("retro", false) === "/assets/retro/logo-horizontal.svg", "the header logo follows the look");
-assert(stackedLogo("retro") === "/assets/retro/logo.svg", "splash and sign-in use the stacked retro logo");
+assert(parseUiTheme(null) === "default" && parseUiTheme("retro") === "retro" && parseUiTheme("outback") === "outback" && parseUiTheme("neon") === "default", "the look defaults to Default");
+assert(getThemeAsset("retro", "car.svg") === "/assets/retro/car.svg" && getThemeAsset("outback", "car.svg") === "/assets/outback/car.svg", "a themed file stays under that look");
+assert(getThemeAsset("default", "road.jpg") === "/assets/default/road.jpg" && getThemeAsset("retro", "road.jpg") === "/assets/retro/road.jpg" && getThemeAsset("outback", "road.jpg") === "/assets/outback/road.jpg", "each look has its own road picture");
+assert(headerLogo("default", true) === "/assets/default/logo-mark.svg" && headerLogo("retro", true) === "/assets/retro/logo-mark.svg" && headerLogo("outback", false) === "/assets/outback/logo-horizontal.svg", "the header logo follows the look");
+assert(stackedLogo("retro") === "/assets/retro/logo.svg" && stackedLogo("outback") === "/assets/outback/logo.svg", "splash and sign-in use the stacked logo for the look");
 assert(kept.ok && !kept.data.settings.tripPresets && kept.data.years["2025-26"].wfhMonthlyGoalHours == null, "an older backup starts with no saved trips and no monthly goal");
 const presetFile = validateBackup({
   app: "taxtrack",

@@ -10,6 +10,7 @@ import { createId } from "@/lib/id";
 import { formatCents, toCents } from "@/lib/money";
 import { prepareReceipt } from "@/lib/receiptImage";
 import { putReceipt, readCachedReceipt, subscribeReceipts } from "@/lib/receiptStore";
+import type { UiTheme } from "@/lib/display";
 import type { CarLogbook, CarMethod, DepreciatingAsset, DepreciationMethod, Expense } from "@/lib/types";
 import { DepreciationBar } from "@/components/DepreciationBar";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
@@ -46,6 +47,7 @@ export function AssetManager({
   carMethod,
   logbook,
   achievementsEnabled,
+  uiTheme = "default",
   onSave,
   onDelete,
 }: {
@@ -55,6 +57,7 @@ export function AssetManager({
   carMethod: CarMethod;
   logbook: CarLogbook | undefined;
   achievementsEnabled: boolean;
+  uiTheme?: UiTheme;
   onSave: (asset: DepreciatingAsset) => void;
   onDelete: (id: string) => void;
 }) {
@@ -454,7 +457,7 @@ export function AssetManager({
                             </p>
                           </button>
                           <div className="px-4 pb-2.5">
-                            <DepreciationBar asset={asset} yearStart={year.start} car={carContext} achievementsEnabled={achievementsEnabled} />
+                            <DepreciationBar asset={asset} yearStart={year.start} car={carContext} achievementsEnabled={achievementsEnabled} uiTheme={uiTheme} />
                           </div>
                         </li>
                       );

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, Paperclip } from "lucide-react";
 import { monthWfhHours, wfhClaimDollars, wfhWeekStreak } from "@/lib/achievements";
 import { calendarCells, formatLongDate, formatMonth, initialMonth, isUsualWorkDay, monthsOf, toIsoDate, WEEKDAYS } from "@/lib/dates";
 import { holidayOn, holidayStateLabel, type AustralianState } from "@/lib/holidays";
-import { formatHours, formatWholeDollars } from "@/lib/money";
+import { formatCents, formatHours, formatWholeDollars } from "@/lib/money";
 import { modeById, type CarLogbook, type CarMethod, type DayLog, type Expense, type WfhMethod } from "@/lib/types";
 import type { FinancialYear } from "@/lib/ato-rules";
-import { buttonClass, cx, Field, Panel, TextBox } from "@/components/ui";
+import { buttonClass, cx, Field, Modal, Panel, TextBox } from "@/components/ui";
 
 export function CalendarView({
   year,
@@ -23,6 +23,7 @@ export function CalendarView({
   achievementsEnabled,
   monthlyGoalHours,
   onMonthlyGoal,
+  onWfhMethod,
   onOpenDay,
 }: {
   year: FinancialYear;
@@ -37,6 +38,7 @@ export function CalendarView({
   achievementsEnabled: boolean;
   monthlyGoalHours: number | undefined;
   onMonthlyGoal: (hours: number | null) => void;
+  onWfhMethod: (method: WfhMethod) => void;
   onOpenDay: (date: string) => void;
 }) {
   const months = monthsOf(year.start, year.end);
@@ -44,6 +46,7 @@ export function CalendarView({
   const [cursor, setCursor] = useState(() => initialMonth(year, Object.keys(logs)));
   const [goalDraft, setGoalDraft] = useState(monthlyGoalHours == null ? "" : String(monthlyGoalHours));
   const [goalError, setGoalError] = useState<string | null>(null);
+  const [wfhHelp, setWfhHelp] = useState(false);
   if (seenYear !== year.id) {
     setSeenYear(year.id);
     setCursor(initialMonth(year, Object.keys(logs)));
@@ -116,6 +119,42 @@ export function CalendarView({
           {formatHours(wfhTenths / 10)} h from home this month
         </p>
       </div>
+
+      <Panel>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-semibold">Working from home</p>
+              <button type="button" className="focus-ring rounded-full p-1 text-fog hover:text-paper" aria-label="How the working from home methods work" onClick={() => setWfhHelp(true)}>
+                <CircleHelp size={16} />
+              </button>
+            </div>
+            <p className="mt-1 max-w-xl text-xs leading-5 text-fog">
+              {wfhMethod === "actual"
+                ? "Hours stay as a record. Claim the work share of energy, phone, internet, and stationery on Expenses, instead of 70 cents an hour."
+                : "Hours on this calendar use the 70 cent rate. Energy, phone, internet, and stationery stay out of the claim."}
+            </p>
+          </div>
+          <div className="grid w-full grid-cols-2 gap-1 rounded-lg border border-line bg-ink p-1 sm:w-72 sm:shrink-0" role="group" aria-label="Working from home method">
+            {(
+              [
+                ["fixed", "Fixed rate"],
+                ["actual", "Actual costs"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={wfhMethod === value}
+                className={wfhMethod === value ? "focus-ring w-full rounded-md bg-mint px-3 py-2 text-center text-sm font-semibold text-ink" : "focus-ring w-full rounded-md px-3 py-2 text-center text-sm font-semibold text-fog"}
+                onClick={() => onWfhMethod(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Panel>
 
       <Panel>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -297,6 +336,35 @@ export function CalendarView({
           })}
         </div>
       </Panel>
+      {wfhHelp ? (
+        <Modal title="Working from home" onClose={() => setWfhHelp(false)}>
+          <div className="space-y-4 text-sm leading-6">
+            <p className="text-fog">Use one method for the income year. Do not claim 70 cents an hour and the same power, phone, internet, or stationery bills.</p>
+            <div>
+              <p className="font-semibold">Fixed rate</p>
+              <p className="mt-1 text-fog">
+                Log the hours you actually worked from home. DeductaRoo multiplies those hours by {formatCents(year.wfhCentsPerHour)}, then drops the cents. Ten hours is $7.
+              </p>
+              <p className="mt-2 text-fog">
+                That rate already covers electricity and gas, phone, internet, and stationery. Keep at least one of those bills, and leave the bills out of Expenses. A desk, computer, or other asset is still claimed on its own, under Assets.
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold">Actual costs</p>
+              <p className="mt-1 text-fog">
+                The hours on the calendar only show that you worked from home. They do not become dollars. Add each bill under Electricity and gas, Phone, Internet, or Stationery, and set the work share.
+              </p>
+              <p className="mt-2 text-fog">
+                Example: a $420 power bill that was 15% for work becomes $63. Phone, internet, and stationery use the same step. A few weeks of your work calls and data is a common way to choose the phone and internet percentage. Keep each bill.
+              </p>
+            </div>
+            <p className="text-fog">Rent, mortgage interest, and council rates on your own home stay out of both methods.</p>
+            <a className="inline-flex text-sm font-semibold text-mint" href="/faq#working-from-home">
+              Read more in Help
+            </a>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

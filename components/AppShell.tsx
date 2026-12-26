@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { DISCLAIMER } from "@/lib/ato-rules";
 import { visibleFinancialYears, workDaysOrDefault } from "@/lib/dates";
@@ -10,6 +11,7 @@ import { buildSummary } from "@/lib/summary";
 import { useDisplay } from "@/hooks/useDisplay";
 import { startAccountSync, stopAccountSync, useTaxStore } from "@/hooks/useTaxStore";
 import type { YearId } from "@/lib/types";
+import { AdminHeaderButton } from "@/components/AdminHeaderButton";
 import { AchievementToast } from "@/components/AchievementToast";
 import { AchievementsDrawer } from "@/components/AchievementsDrawer";
 import { AccountModal } from "@/components/AccountModal";
@@ -23,23 +25,28 @@ import { CalendarView } from "@/components/CalendarView";
 import { Dashboard } from "@/components/Dashboard";
 import { DayLogModal } from "@/components/DayLogModal";
 import { DisplayApplier } from "@/components/DisplayApplier";
+import { CarManager } from "@/components/CarManager";
 import { ExpenseManager } from "@/components/ExpenseManager";
 import { ChangelogBell } from "@/components/ChangelogBell";
 import { LegalLinks } from "@/components/LegalLinks";
 import { MenuButton, MenuDrawer } from "@/components/MenuDrawer";
 import { RentalManager } from "@/components/RentalManager";
+import { NamePrompt } from "@/components/NamePrompt";
+import { RentalsPrompt } from "@/components/RentalsPrompt";
 import { cx } from "@/components/ui";
 import { SECTIONS, type SectionId } from "@/lib/sections";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
 import { signOutAccount } from "@/lib/account";
+import { namePromptAnswered } from "@/lib/accountName";
 import { getVaultKey, markPasswordRecovery, passwordRecoveryPending, recoveryHoldActive, setVaultKey, subscribeVault } from "@/lib/vaultSession";
 
 type Tab = SectionId;
 type Overlay = { type: "none" } | { type: "backup" } | { type: "menu" } | { type: "account" } | { type: "delete" } | { type: "achievements" } | { type: "day"; date: string };
 
-const BASE_TABS: Tab[] = ["dashboard", "calendar", "expenses", "assets"];
+const BASE_TABS: Tab[] = ["dashboard", "calendar", "expenses", "car", "assets"];
 
 export function AppShell({ changelogVersion = null }: { changelogVersion?: string | null }) {
+  const router = useRouter();
   const store = useTaxStore();
   const display = useDisplay();
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -53,6 +60,8 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
   const [held, setHeld] = useState(false);
   const [toastBadges, setToastBadges] = useState<Array<{ id: string; label: string; file: string }> | null>(null);
   const [asOf, setAsOf] = useState<string | null>(null);
+  const [syncReady, setSyncReady] = useState(false);
+  const [namePromptDone, setNamePromptDone] = useState(true);
   const seenBadges = useRef<{ year: string; ids: Set<string> } | null>(null);
   useEffect(() => {
     setAsOf(new Date().toISOString().slice(0, 10));
@@ -145,6 +154,10 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
       const { data, error } = await supabase.auth.getUser();
       if (cancel || error || !data.user) return;
       await startAccountSync(data.user.id);
+      if (!cancel) {
+        setNamePromptDone(namePromptAnswered(data.user.user_metadata));
+        setSyncReady(true);
+      }
     })();
     return () => {
       cancel = true;
@@ -220,11 +233,12 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
                 </option>
               ))}
             </select>
+            <AdminHeaderButton email={sessionEmail} />
             <ChangelogBell version={changelogVersion} />
             <MenuButton onClick={() => setOverlay({ type: "menu" })} />
             <button
               type="button"
-              onClick={() => void signOutAccount()}
+              onClick={() => void signOutAccount().then(() => router.replace("/login"))}
               className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-panel px-2 py-2 text-xs font-semibold text-fog shadow-sm transition hover:border-rose/40 hover:text-rose sm:px-2.5"
               aria-label="Log off"
             >
@@ -288,10 +302,11 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             auditDetail={audit.needed === 0 ? "Nothing claimed yet needs a receipt." : `${audit.shielded} of ${audit.needed} claimed items that need a receipt have one.`}
             onOpenDay={(date) => setOverlay({ type: "day", date })}
             onEditExpense={(id) => {
+              const expense = expenses.find((item) => item.id === id);
               setDraftDate(null);
               setEditingId(id);
               setFormToken((token) => token + 1);
-              openTab("expenses");
+              openTab(expense?.category === "car" ? "car" : "expenses");
             }}
             onBrowse={openTab}
           />
@@ -310,6 +325,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             achievementsEnabled={store.state.settings.gamificationEnabled !== false}
             monthlyGoalHours={store.yearData.wfhMonthlyGoalHours}
             onMonthlyGoal={(hours) => store.setWfhMonthlyGoal(store.year.id, hours)}
+            onWfhMethod={(method) => store.setWfhMethod(store.year.id, method)}
             onOpenDay={(date) => setOverlay({ type: "day", date })}
           />
         ) : null}
@@ -324,15 +340,31 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             editingId={editingId}
             carMethod={store.yearData.carMethod === "logbook" ? "logbook" : "cents"}
             logbook={store.yearData.logbook}
+            achievementsEnabled={store.state.settings.gamificationEnabled !== false}
+            onSave={(expense) => store.saveExpense(store.year.id, expense)}
+            onDelete={(id) => store.deleteExpense(store.year.id, id)}
+            onDismiss={() => {
+              setEditingId(null);
+              setDraftDate(null);
+            }}
+          />
+        ) : null}
+        {tab === "car" ? (
+          <CarManager
+            key={`${store.year.id}:${formToken}`}
+            year={store.year}
+            expenses={expenses}
+            carMethod={store.yearData.carMethod === "logbook" ? "logbook" : "cents"}
+            logbook={store.yearData.logbook}
             onCarMethod={(method) => store.setCarMethod(store.year.id, method)}
             onLogbook={(logbook) => store.setCarLogbook(store.year.id, logbook)}
-            onWfhMethod={(method) => store.setWfhMethod(store.year.id, method)}
             achievementsEnabled={store.state.settings.gamificationEnabled !== false}
             uiTheme={display.uiTheme}
             tripPresets={store.state.settings.tripPresets ?? []}
             onTripPresets={store.setTripPresets}
             onSave={(expense) => store.saveExpense(store.year.id, expense)}
             onDelete={(id) => store.deleteExpense(store.year.id, id)}
+            editingId={editingId}
             onDismiss={() => {
               setEditingId(null);
               setDraftDate(null);
@@ -347,6 +379,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             carMethod={store.yearData.carMethod === "logbook" ? "logbook" : "cents"}
             logbook={store.yearData.logbook}
             achievementsEnabled={store.state.settings.gamificationEnabled !== false}
+            uiTheme={display.uiTheme}
             onSave={store.saveAsset}
             onDelete={store.deleteAsset}
           />
@@ -408,7 +441,6 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
           onUiTheme={display.setUiTheme}
           onClose={() => setOverlay({ type: "none" })}
           onBackup={() => setOverlay({ type: "backup" })}
-          onAccount={() => setOverlay({ type: "account" })}
           onDeleteAccount={() => setOverlay({ type: "delete" })}
           rentalsEnabled={rentalsOn}
           onRentals={store.setRentalProperties}
@@ -445,7 +477,9 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
       {overlay.type === "achievements" && achievementsOn ? (
         <AchievementsDrawer badges={badges} uiTheme={display.uiTheme} yearLabel={store.year.label} onClose={() => setOverlay({ type: "none" })} />
       ) : null}
-      {toastBadges && achievementsOn ? <AchievementToast badges={toastBadges} uiTheme={display.uiTheme} onDone={() => setToastBadges(null)} /> : null}
+      {syncReady && !namePromptDone ? <NamePrompt onDone={() => setNamePromptDone(true)} /> : null}
+      {syncReady && namePromptDone && store.state.settings.rentalsPromptSeen === false ? <RentalsPrompt onChoose={store.answerRentalsPrompt} /> : null}
+      {toastBadges && achievementsOn && namePromptDone && store.state.settings.rentalsPromptSeen !== false ? <AchievementToast badges={toastBadges} uiTheme={display.uiTheme} onDone={() => setToastBadges(null)} /> : null}
       {overlay.type === "day" ? (
         <DayLogModal
           key={overlay.date}
