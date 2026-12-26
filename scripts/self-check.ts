@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { assetTreatment, yearById } from "../lib/ato-rules";
 import { backupFilename, backupToState, backupYearWithExpenses, mergeBackups, validateBackup } from "../lib/backup";
 import { laundryAmount, laundryBasis } from "../lib/laundry";
 import { strToU8, unzipSync, zipSync } from "fflate";
+import { PDF_PRINT } from "../lib/pdfPrintTheme";
 import { backupFromZipBytes, backupToZipBytes } from "../lib/backupZip";
 import { calculateClaims } from "../lib/calculations";
 import { calendarCells, financialYearIdFor, isUsualWorkDay, isWeekend, monthsOf, visibleFinancialYears } from "../lib/dates";
@@ -16,7 +19,7 @@ import { getThemeAsset, headerLogo, stackedLogo } from "../lib/themeAssets";
 import { summariseRentals } from "../lib/rentals";
 import { depreciationSchedule, summariseGear } from "../lib/depreciation";
 import { summariseCar, summariseLogbook } from "../lib/car";
-import { attachedReceiptCount, auditReadiness, evaluateBadges, expenseFromTripPreset, mileageForCar, monthWfhHours, wfhClaimDollars, wfhWeekStreak, weekStart } from "../lib/achievements";
+import { attachedReceiptCount, auditReadiness, evaluateBadges, expenseFromTripPreset, mileageForCar, monthWfhHours, nextCheckpoint, wfhClaimDollars, wfhWeekStreak, weekStart } from "../lib/achievements";
 import { createUserVaultBundle, decryptJson, encryptJson, normalizeRecoveryKey, rewrapVaultForNewPassword, unlockVaultWithPassword, unlockVaultWithRecoveryKey } from "../lib/crypto/vaultCrypto";
 import * as XLSX from "xlsx";
 import type { DepreciatingAsset, Expense, YearData } from "../lib/types";
@@ -263,6 +266,7 @@ if (jpeg.ok) {
   assert(!packed["taxtrack.json"], "a new year zip names the records deductaroo.json");
   const readme = new TextDecoder().decode(packed["README.txt"] ?? new Uint8Array());
   assert(readme.includes("deductaroo.json"), "the zip readme names deductaroo.json");
+  assert(readme.includes("not encrypted"), "the zip readme says the zip is not encrypted");
   assert(!/taxtrack/i.test(readme), "the zip readme does not name the old records file");
   assert(saved.years["2025-26"]?.expenses[0]?.receiptFile === receiptName, "the backup records the receipt path");
   const restored = validateBackup(backupFromZipBytes(zipped));
@@ -345,6 +349,15 @@ assert(summarySheet.includes("DeductaRoo") && summarySheet.includes(String(repor
 assert(summarySheet.includes("Nothing entered"), "the workbook names the empty categories");
 assert(!summarySheet.includes('"Clothing, laundry and dry-cleaning",0'), "the workbook summary leaves out a zero category");
 assert(expenseSheet.includes("Desk chair") && expenseSheet.includes("Monitor"), "the workbook lists both expenses");
+assert(!/badge|achievement|streak|Audit Shielded/i.test(`${csv}\n${summarySheet}\n${expenseSheet}`), "the reports leave badges and achievements out");
+const workbookFiles = unzipSync(buildTaxTrackWorkbook(reportYear, reportData, prepared));
+const workbookStyles = new TextDecoder().decode(workbookFiles["xl/styles.xml"] ?? new Uint8Array());
+assert(!/rgb="FF(?!([0-9A-Fa-f]{2})\1\1)/.test(workbookStyles), "the workbook sets no colour");
+for (const [name, value] of Object.entries(PDF_PRINT)) {
+  assert(/^#[0-9a-f]{6}$/.test(value) && value[1] === value[3] && value[3] === value[5], `the PDF colour ${name} is greyscale`);
+}
+assert(pngIsGreyscale("public/deductaroo-logo-print.png") && pngIsGreyscale("public/deductaroo-mark.png"), "the print logos are greyscale");
+assert(pngIsOpaque("public/apple-touch-icon.png"), "the Apple touch icon is opaque");
 const longReport: YearData = {
   dayLogs: reportData.dayLogs,
   expenses: Array.from({ length: 40 }, (_, index) =>
@@ -384,10 +397,31 @@ const kept = validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26"
 assert(kept.ok && kept.data.settings.rentalProperties === false && kept.data.properties.length === 0 && kept.data.settings.workDays.join(",") === "1,2,3,4,5", "an older backup without rentals still opens");
 assert(kept.ok && kept.data.assets.length === 0, "an older backup without assets still opens");
 assert(kept.ok && kept.data.settings.gamificationEnabled === true, "an older backup starts with achievements on");
+const laterCopy = validateBackup({
+  app: "taxtrack",
+  version: 1,
+  activeYear: "2025-26",
+  laterFlag: true,
+  settings: { defaultWfhHours: 7.6, laterSetting: "later", gamificationEnabled: false },
+  years: {
+    "2025-26": {
+      dayLogs: [],
+      expenses: [expense({ id: "kept-expense", amount: 40, category: "subscriptions", description: "Software" })],
+      laterYearField: 1,
+    },
+  },
+});
+assert(laterCopy.ok && laterCopy.data.settings.gamificationEnabled === false, "a later settings field does not stop the backup opening");
+assert(laterCopy.ok && laterCopy.data.years["2025-26"].expenses[0]?.amount === 40, "losing an unknown setting leaves the tax records");
+assert(laterCopy.ok && !("laterSetting" in laterCopy.data.settings), "an unknown setting is dropped");
+const faq = readFileSync("app/faq/page.tsx", "utf8");
+const privacy = readFileSync("components/PrivacyScreen.tsx", "utf8");
+assert(faq.includes("it is not encrypted, so an accountant can open it"), "the FAQ says the zip is not encrypted");
+assert(privacy.includes("A zip, Excel, or PDF you download is not encrypted"), "the privacy page says a downloaded report is not encrypted");
 assert(!validateBackup({ app: "taxtrack", version: 1, activeYear: "2025-26", settings: { defaultWfhHours: 7.6, gamificationEnabled: "yes" }, years: { "2025-26": { dayLogs: [], expenses: [] } } }).ok, "an achievements switch that is not on or off is rejected");
 assert(parseUiTheme(null) === "default" && parseUiTheme("retro") === "retro" && parseUiTheme("neon") === "default", "the look defaults to Default");
 assert(getThemeAsset("retro", "car.svg") === "/assets/retro/car.svg", "a themed file stays under that look");
-assert(headerLogo("default", true) === "/assets/default/logo-mark.svg" && headerLogo("retro", true) === "/assets/retro/logo-synthwave.svg", "the header logo follows the look");
+assert(headerLogo("default", true) === "/assets/default/logo-mark.svg" && headerLogo("retro", true) === "/assets/retro/logo-mark.svg" && headerLogo("retro", false) === "/assets/retro/logo-horizontal.svg", "the header logo follows the look");
 assert(stackedLogo("retro") === "/assets/retro/logo.svg", "splash and sign-in use the stacked retro logo");
 assert(kept.ok && !kept.data.settings.tripPresets && kept.data.years["2025-26"].wfhMonthlyGoalHours == null, "an older backup starts with no saved trips and no monthly goal");
 const presetFile = validateBackup({
@@ -436,6 +470,8 @@ const mileageCars = [
 ];
 assert(mileageForCar(mileageCars, 88, "Ute").dollars === 8 && mileageForCar(mileageCars, 88, "Van").kilometres === 20, "the mileage card follows one car");
 assert(Math.abs(mileageForCar([{ ...mileageCars[0], kilometres: 466.9, vehicle: "Car" }], 91, "Car").capPercent - 9.338) < 0.001, "466.9 km sits just before the 500 km mark on the 5,000 km track");
+assert(nextCheckpoint(466.9)?.mark === 500 && nextCheckpoint(466.9)?.remaining === 33.1, "the next checkpoint is 500 km with 33.1 km to go");
+assert(nextCheckpoint(500)?.mark === 1000 && nextCheckpoint(5000) === null, "a mark that is reached moves to the next one, and the cap is the last");
 const quick = expenseFromTripPreset({ id: "p", label: "Home to the office", kilometres: 18.5, vehicle: "Ute", purpose: "work" }, "trip-1", "2025-08-04", yearById("2025-26"), "cents");
 assert(quick.amount === 16.28 && quick.date === "2025-08-04" && quick.kilometres === 18.5, "a quick trip uses the year rate");
 
@@ -743,7 +779,7 @@ const changelog = parseChangelog("## [Unreleased]\n\n### Added\n\n- 2026-11-13 â
 assert(changelog.releases[0]?.version === "Unreleased" && changelog.releases[0].subsections[0]?.items[0]?.date === "2026-11-13", "the changelog keeps the date on each item");
 const published = readChangelog().releases.filter((release) => release.version !== "Unreleased");
 assert(published.some((release) => release.version === "0.7.0"), "the published changelog has the production version");
-assert(latestPublishedVersion(published) === "0.9.0", "the bell follows the latest published changelog");
+assert(latestPublishedVersion(published) === "0.10.0", "the bell follows the latest published changelog");
 assert(
   published.every((release) => release.subsections.every((subsection) => subsection.items.every((item) => !item.date && item.text.length < 90))),
   "published changelog bullets are short and undated",
@@ -755,6 +791,88 @@ checkVault()
     console.error(error);
     process.exit(1);
   });
+
+function paeth(left: number, up: number, upLeft: number): number {
+  const estimate = left + up - upLeft;
+  const leftGap = Math.abs(estimate - left);
+  const upGap = Math.abs(estimate - up);
+  const cornerGap = Math.abs(estimate - upLeft);
+  return leftGap <= upGap && leftGap <= cornerGap ? left : upGap <= cornerGap ? up : upLeft;
+}
+
+function readPng(path: string): { width: number; height: number; bpp: number; pixels: Buffer } {
+  const buf = readFileSync(path);
+  assert(buf.subarray(0, 8).toString("hex") === "89504e470d0a1a0a", `${path} is a PNG`);
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let depth = 0;
+  let color = 0;
+  let interlace = 0;
+  const parts: Buffer[] = [];
+  while (offset < buf.length) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.subarray(offset + 4, offset + 8).toString();
+    const data = buf.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      depth = data[8] ?? 0;
+      color = data[9] ?? 0;
+      interlace = data[12] ?? 0;
+    }
+    if (type === "IDAT") parts.push(data);
+    if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  assert(depth === 8 && interlace === 0, `${path} is an 8-bit PNG`);
+  const bpp = color === 6 ? 4 : color === 2 ? 3 : color === 4 ? 2 : color === 0 ? 1 : 0;
+  assert(bpp > 0, `${path} uses a readable colour type`);
+  const raw = inflateSync(Buffer.concat(parts));
+  const stride = width * bpp;
+  const pixels = Buffer.alloc(height * stride);
+  let source = 0;
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[source] ?? 0;
+    source += 1;
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= bpp ? (pixels[y * stride + x - bpp] ?? 0) : 0;
+      const up = y > 0 ? (pixels[(y - 1) * stride + x] ?? 0) : 0;
+      const upLeft = y > 0 && x >= bpp ? (pixels[(y - 1) * stride + x - bpp] ?? 0) : 0;
+      let value = raw[source] ?? 0;
+      source += 1;
+      if (filter === 1) value = (value + left) & 255;
+      else if (filter === 2) value = (value + up) & 255;
+      else if (filter === 3) value = (value + Math.floor((left + up) / 2)) & 255;
+      else if (filter === 4) value = (value + paeth(left, up, upLeft)) & 255;
+      else assert(filter === 0, `${path} uses a readable PNG filter`);
+      pixels[y * stride + x] = value;
+    }
+  }
+  return { width, height, bpp, pixels };
+}
+
+function pngIsGreyscale(path: string): boolean {
+  const image = readPng(path);
+  for (let index = 0; index < image.pixels.length; index += image.bpp) {
+    const red = image.pixels[index] ?? 0;
+    const green = image.bpp === 1 || image.bpp === 2 ? red : (image.pixels[index + 1] ?? 0);
+    const blue = image.bpp === 1 || image.bpp === 2 ? red : (image.pixels[index + 2] ?? 0);
+    const alpha = image.bpp === 4 ? (image.pixels[index + 3] ?? 0) : image.bpp === 2 ? (image.pixels[index + 1] ?? 0) : 255;
+    if (alpha > 20 && Math.max(red, green, blue) - Math.min(red, green, blue) > 8) return false;
+  }
+  return true;
+}
+
+function pngIsOpaque(path: string): boolean {
+  const image = readPng(path);
+  if (image.bpp !== 4 && image.bpp !== 2) return true;
+  const alphaAt = image.bpp === 4 ? 3 : 1;
+  for (let index = alphaAt; index < image.pixels.length; index += image.bpp) {
+    if ((image.pixels[index] ?? 0) < 255) return false;
+  }
+  return true;
+}
 
 async function checkVault() {
   const bundle = await createUserVaultBundle("correct horse");

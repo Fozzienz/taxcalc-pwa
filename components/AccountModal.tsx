@@ -5,17 +5,16 @@ import { KeyRound } from "lucide-react";
 import {
   accountError,
   changePassword,
-  fetchVaultProfileKeys,
   finishPasswordReset,
   sendPasswordReset,
   signInAccount,
   signOutAccount,
   signUpAccount,
+  unlockAccount,
 } from "@/lib/account";
-import { unlockVaultWithPassword } from "@/lib/crypto/vaultCrypto";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
-import { clearPasswordRecovery, getVaultKey, passwordRecoveryPending, setVaultKey, subscribeVault } from "@/lib/vaultSession";
-import { buttonClass, Field, Modal, TextBox } from "@/components/ui";
+import { clearPasswordRecovery, getVaultKey, passwordRecoveryPending, subscribeVault } from "@/lib/vaultSession";
+import { buttonClass, Field, Modal, PasswordBox, TextBox } from "@/components/ui";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -105,14 +104,9 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
     }
     setBusy(true);
     try {
-      const { data, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      const userId = data.user?.id;
-      if (!userId) throw new Error("Sign in again.");
-      const profile = await fetchVaultProfileKeys(userId);
-      if (!profile.passwordWrappedKey || !profile.encryptionSalt) throw new Error("This account has no vault yet. Sign in again from the email screen.");
-      setVaultKey(await unlockVaultWithPassword(password, profile.encryptionSalt, profile.passwordWrappedKey));
+      const shown = await unlockAccount(sessionEmail ?? email, password);
       setPassword("");
+      if (shown) setRecoveryKey(shown);
     } catch (caught) {
       setError(accountError(caught));
     } finally {
@@ -215,10 +209,10 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         <p className="text-sm leading-6 text-fog">The reset link signed you in. Enter a new password and the recovery key from when the account was created.</p>
         <div className="mt-4 grid gap-3">
           <Field label="New password">
-            <TextBox type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordBox autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
           <Field label="Confirm password">
-            <TextBox type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+            <PasswordBox autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
           <Field label="Recovery key">
             <TextBox autoComplete="off" value={recoveryInput} onChange={(event) => setRecoveryInput(event.target.value)} />
@@ -245,7 +239,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
           }}
         >
           <Field label="Password">
-            <TextBox type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordBox autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
           {error ? <p className="text-sm text-rose">{error}</p> : null}
           <button type="submit" className={buttonClass.primary} disabled={busy}>
@@ -274,13 +268,13 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
             }}
           >
             <Field label="Current password">
-              <TextBox type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+              <PasswordBox autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
             </Field>
             <Field label="New password">
-              <TextBox type="password" autoComplete="new-password" value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} />
+              <PasswordBox autoComplete="new-password" value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} />
             </Field>
             <Field label="Confirm new password">
-              <TextBox type="password" autoComplete="new-password" value={confirmNext} onChange={(event) => setConfirmNext(event.target.value)} />
+              <PasswordBox autoComplete="new-password" value={confirmNext} onChange={(event) => setConfirmNext(event.target.value)} />
             </Field>
             <p className="text-xs leading-5 text-fog">The recovery key does not change. Forgot password still asks for it.</p>
             <button type="submit" className={buttonClass.primary} disabled={busy}>
@@ -358,8 +352,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         </Field>
         {mode === "forgot" ? null : (
           <Field label="Password">
-            <TextBox
-              type="password"
+            <PasswordBox
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -368,7 +361,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         )}
         {mode === "signup" ? (
           <Field label="Confirm password">
-            <TextBox type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+            <PasswordBox autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
         ) : null}
         {error ? <p className="text-sm text-rose">{error}</p> : null}

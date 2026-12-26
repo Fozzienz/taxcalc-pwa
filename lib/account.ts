@@ -23,11 +23,18 @@ export function accountError(error: unknown): string {
   const message = error instanceof Error ? error.message : "Something went wrong.";
   const lower = message.toLowerCase();
   if (lower.includes("invalid login")) return "That email or password is not right. If you just created an account, open the confirmation email first.";
+  if (isUnconfirmedEmail(error)) return "Confirm your email first. Open the link we sent, then sign in.";
+  if (lower.includes("rate limit")) return "Too many emails were asked for. Wait a while, then try again.";
   if (lower.includes("reauthentication") || lower.includes("nonce")) return "Sign out, sign in again, then change the password. A session older than a day has to be fresh.";
   if (lower.includes("different from the old")) return "Choose a password that is different from the current one.";
   if (lower.includes("already registered") || lower.includes("already been registered")) return "That email already has an account. Sign in instead.";
   if (error instanceof DOMException && error.name === "OperationError") return "That password or recovery key does not open this account.";
   return message;
+}
+
+/** Supabase says this only when the password is right and the link has not been opened. */
+export function isUnconfirmedEmail(error: unknown): boolean {
+  return error instanceof Error && error.message.toLowerCase().includes("email not confirmed");
 }
 
 export async function fetchVaultProfileKeys(userId: string): Promise<VaultProfileKeys> {
@@ -81,10 +88,40 @@ export async function signInAccount(email: string, password: string): Promise<st
 }
 
 export async function signUpAccount(email: string, password: string): Promise<{ recoveryKey: string | null; confirmEmail: boolean }> {
-  const { data, error } = await client().auth.signUp({ email: email.trim(), password });
+  const { data, error } = await client().auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } });
   if (error) throw error;
+  // Supabase sends no email and no error for an address that already has an account. It returns a user with no identities.
+  if (data.user && data.user.identities?.length === 0) throw new Error("That email may already have an account. Sign in, or use Forgot password.");
   if (!data.session || !data.user) return { recoveryKey: null, confirmEmail: true };
   return { recoveryKey: await openVault(data.user.id, password), confirmEmail: false };
+}
+
+export async function resendConfirmation(email: string) {
+  const { error } = await client().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+  if (error) throw error;
+}
+
+/** True when the signed-in account has never opened its records, which is the case right after the confirmation link. */
+export async function vaultIsMissing(): Promise<boolean> {
+  const { data, error } = await client().auth.getUser();
+  if (error) throw error;
+  if (!data.user) return false;
+  const profile = await fetchVaultProfileKeys(data.user.id);
+  return !profile.passwordWrappedKey || !profile.encryptionSalt;
+}
+
+/**
+ * Opens the records for the account that is already signed in. Returns the recovery key when this is the first time.
+ * A new vault is only made after Supabase accepts the password, so a typo can never become the key.
+ */
+export async function unlockAccount(email: string, password: string): Promise<string | null> {
+  const { data, error } = await client().auth.getUser();
+  if (error) throw error;
+  if (!data.user) throw new Error("Sign in again.");
+  const profile = await fetchVaultProfileKeys(data.user.id);
+  if (!profile.passwordWrappedKey || !profile.encryptionSalt) return signInAccount(email, password);
+  setVaultKey(await unlockVaultWithPassword(password, profile.encryptionSalt, profile.passwordWrappedKey));
+  return null;
 }
 
 /** Changes the sign-in password and re-wraps the vault. The recovery key stays the same. */

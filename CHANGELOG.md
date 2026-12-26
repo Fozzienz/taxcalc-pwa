@@ -4,6 +4,32 @@ What’s new in DeductaRoo. Plain language only.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- An eye beside each password shows what was typed or pasted.
+- The confirmation email can be sent again from the sign-in page.
+- The kilometre track names the next checkpoint and lights each one passed.
+- In Retro, saved trips are cassettes. One tap logs the trip.
+- Car kilometres has Add trip, so a trip is logged there.
+- Data and backup says the zip is not encrypted.
+
+### Changed
+
+- The header logo is larger on phones and wider screens.
+- Retro has the 1987 pink and cyan look, with its own headings and figures.
+- Undo for a saved trip shows for about three seconds.
+- The PDF prints in black, white, and grey.
+- Add expense starts with Category. Car is no longer a category there.
+
+### Fixed
+
+- Confirming an email leads to the password, then the recovery key.
+- An expired or already used email link says so.
+- Signing up with an email that has an account says so.
+- The kilometre labels no longer overlap on a phone.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

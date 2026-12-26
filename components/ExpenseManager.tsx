@@ -4,7 +4,7 @@ import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useSyncExternalStore } from "react";
 import { ChevronDown, CircleHelp, ImagePlus, Receipt } from "lucide-react";
 import { assetTreatment, CATEGORY_HINTS, type FinancialYear } from "@/lib/ato-rules";
-import { carClaims, carCostLabel, CAR_COSTS, formatKilometres, isCarCost, isCarTrip, logbookCostClaims, summariseLogbook, vehicleName } from "@/lib/car";
+import { carClaims, carCostLabel, formatKilometres, isCarCost, logbookCostClaims, summariseLogbook, vehicleName } from "@/lib/car";
 import { defaultEntryDate, formatMonth, isRealIsoDate, isWithin } from "@/lib/dates";
 import { createId } from "@/lib/id";
 import { prepareReceipt, receiptKind, receiptLabel } from "@/lib/receiptImage";
@@ -181,19 +181,18 @@ export function ExpenseManager({
   onDismiss?: () => void;
 }) {
   const [seenYear, setSeenYear] = useState(year.id);
+  const editingExpense = editingId ? expenses.find((item) => item.id === editingId) : undefined;
   const [form, setForm] = useState<FormState>(() => {
-    if (editingId) {
-      const expense = expenses.find((item) => item.id === editingId);
-      if (expense) return fromExpense(expense);
-    }
+    if (editingExpense && editingExpense.category !== "car") return fromExpense(editingExpense);
     const next = blankForm(year);
     return draftDate ? { ...next, date: draftDate } : next;
   });
+  const [carEdit, setCarEdit] = useState<Expense | null>(() => (editingExpense?.category === "car" ? editingExpense : null));
   const [error, setError] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [openMonths, setOpenMonths] = useState<Set<string> | null>(null);
-  const [editorOpen, setEditorOpen] = useState(() => Boolean(editingId || draftDate));
+  const [editorOpen, setEditorOpen] = useState(() => Boolean((editingExpense && editingExpense.category !== "car") || draftDate));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -212,6 +211,7 @@ export function ExpenseManager({
     setSeenYear(year.id);
     setForm(blankForm(year));
     setEditorOpen(false);
+    setCarEdit(null);
     setError(null);
   }
 
@@ -457,6 +457,12 @@ export function ExpenseManager({
   }
 
   function openExpense(expense: Expense) {
+    if (expense.category === "car") {
+      setCarEdit(expense);
+      setEditorOpen(false);
+      setError(null);
+      return;
+    }
     setForm(fromExpense(expense));
     setError(null);
     setConfirmDelete(false);
@@ -487,13 +493,6 @@ export function ExpenseManager({
     asOf: today,
   });
   const logbookSummary = carMethod === "logbook" ? summariseLogbook(expenses, logbook, today) : null;
-  const previousTrips = [...expenses]
-    .filter((expense) => isCarTrip(expense) && expense.id !== form.id && (expense.kilometres ?? 0) > 0)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .filter((expense, index, list) => {
-      const key = `${expense.tripFrom ?? ""}|${expense.tripTo ?? ""}|${expense.description}|${expense.kilometres}`;
-      return list.findIndex((item) => `${item.tripFrom ?? ""}|${item.tripTo ?? ""}|${item.description}|${item.kilometres}` === key) === index;
-    });
 
   function commitLogbook(next: { start?: string; opening?: string; closing?: string } = {}) {
     const start = (next.start ?? logbookStart).trim();
@@ -552,11 +551,11 @@ export function ExpenseManager({
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <Receipt className="mt-0.5 text-amber-700 dark:text-amber-300" size={18} aria-hidden />
+            <Receipt className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" size={18} aria-hidden />
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Receipts and expenses</h2>
               <p className="mt-1 text-sm leading-6 text-fog">
-                Card payments, cash expenses, and work kilometres for {year.label}. A tool over $300 stays out of this total. Add it under Assets for the yearly decline in value.
+                Card payments and cash expenses for {year.label}. Work kilometres are added on Car kilometres. A tool over $300 stays out of this total. Add it under Assets for the yearly decline in value.
               </p>
               {achievementsEnabled ? (
                 <p className="mt-2 text-sm text-fog">
@@ -693,87 +692,49 @@ export function ExpenseManager({
         onPresets={onTripPresets}
         onSave={onSave}
         onDelete={onDelete}
+        editing={carEdit}
+        onEditingDone={() => {
+          setCarEdit(null);
+          onDismiss?.();
+        }}
       />
       {editorOpen ? (
       <Modal wide title={editorTitle} onClose={closeEditor}>
         <form onSubmit={save} autoComplete="off">
-          {form.category === "car" && carMethod === "logbook" ? (
-            <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-line bg-ink p-1" role="group" aria-label="Car record">
-              {(
-                [
-                  ["trip", "Trip"],
-                  ["cost", "Running cost"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={form.carRecord === value}
-                  className={form.carRecord === value ? "focus-ring rounded-md bg-mint px-3 py-2 text-sm font-semibold text-ink" : "focus-ring rounded-md px-3 py-2 text-sm font-semibold text-fog"}
-                  onClick={() => setForm({ ...form, carRecord: value })}
-                >
-                  {label}
-                </button>
+          <Field label="Category" hint={CATEGORY_HINTS[form.category]}>
+            <select className={inputClass} value={form.category} onChange={(event) => updateCategory(event.target.value as ExpenseCategory)}>
+              {CATEGORIES.filter((category) => category.id !== "car" && (wfhMethod === "actual" || !isRunningCost(category.id) || category.id === form.category)).map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.label}
+                </option>
               ))}
-            </div>
-          ) : null}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={form.category === "car" && !(carMethod === "logbook" && form.carRecord === "cost") ? "Purpose" : "Description"} required>
+            </select>
+          </Field>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Description" required>
               <TextBox
                 required
                 maxLength={160}
                 value={form.description}
-                placeholder={
-                  form.category === "laundry" && form.laundryMode === "weekly"
-                    ? "Work laundry for the year"
-                    : form.category === "laundry"
-                      ? "One wash"
-                      : form.category === "car" && form.carRecord === "cost" && carMethod === "logbook"
-                        ? "Fuel, March"
-                        : form.category === "car"
-                          ? "Client meeting, Brisbane"
-                          : "Desk chair"
-                }
+                placeholder={form.category === "laundry" && form.laundryMode === "weekly" ? "Work laundry for the year" : form.category === "laundry" ? "One wash" : "Desk chair"}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
               />
             </Field>
             <Field label="Date" required>
               <input className={inputClass} type="date" required min={year.start} max={year.end} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} />
             </Field>
-            {form.category === "car" && form.carRecord !== "cost" ? (
-              <Field label="Kilometres" required hint={carMethod === "logbook" ? "Work kilometres for this trip. A repeat uses Times." : `The ${year.label} rate is ${formatCents(year.carCentsPerKm)} a kilometre.`}>
-                <TextBox inputMode="decimal" placeholder="0" value={form.kilometres} onChange={(event) => setForm({ ...form, kilometres: event.target.value })} />
-              </Field>
-            ) : (
-              <Field
-                label="Amount (AUD)"
-                required
-                hint={
-                  laundryQuote
-                    ? `${laundryQuote}. Clear the loads to type a different amount, such as dry cleaning.`
-                    : form.category === "laundry"
-                      ? "Leave the loads blank to type a dollar amount, such as dry cleaning."
-                      : "Full cost for equipment. Work-related amount for other expenses."
-                }
-              >
-                <TextBox inputMode="decimal" placeholder="0.00" readOnly={Boolean(laundryRecord)} value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
-              </Field>
-            )}
             <Field
-              label="Category"
+              label="Amount (AUD)"
+              required
               hint={
-                form.category === "car" && carMethod === "logbook"
-                  ? "A trip records kilometres. A running cost is the bill the percentage applies to."
-                  : CATEGORY_HINTS[form.category]
+                laundryQuote
+                  ? `${laundryQuote}. Clear the loads to type a different amount, such as dry cleaning.`
+                  : form.category === "laundry"
+                    ? "Leave the loads blank to type a dollar amount, such as dry cleaning."
+                    : "Full cost for equipment. Work-related amount for other expenses."
               }
             >
-              <select className={inputClass} value={form.category} onChange={(event) => updateCategory(event.target.value as ExpenseCategory)}>
-                {CATEGORIES.filter((category) => wfhMethod === "actual" || !isRunningCost(category.id) || category.id === form.category).map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
+              <TextBox inputMode="decimal" placeholder="0.00" readOnly={Boolean(laundryRecord)} value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
             </Field>
             {canShareWork(form.category) ? (
               <Field label="Work share" hint={equipment ? "The $300 test uses the full cost. The claim uses this share." : "Leave this on all of it when the expense is fully for work."}>
@@ -802,128 +763,19 @@ export function ExpenseManager({
                 </select>
               </Field>
             ) : null}
-            {form.category === "car" && form.carRecord === "cost" ? (
-              <Field label="Cost">
-                <select className={inputClass} value={form.carCost} onChange={(event) => setForm({ ...form, carCost: event.target.value as CarCostKind })}>
-                  {CAR_COSTS.map((cost) => (
-                    <option key={cost.id} value={cost.id}>
-                      {cost.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ) : form.category === "car" && carMethod === "logbook" ? (
-              <Field label="Times" hint="Use this when the same trip happened more than once.">
-                <TextBox inputMode="numeric" value={form.tripTimes} onChange={(event) => setForm({ ...form, tripTimes: event.target.value })} />
-              </Field>
-            ) : form.category === "car" ? (
-              <Field label="Vehicle" hint="The 5,000 km cap is per car. Leave this blank if you use one car.">
-                <TextBox maxLength={80} placeholder="Car" value={form.vehicle} onChange={(event) => setForm({ ...form, vehicle: event.target.value })} />
-              </Field>
-            ) : (
-              <Field label="Paid by">
-                <select className={inputClass} value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value as PaymentMethod })}>
-                  {PAYMENT_METHODS.map((method) => (
-                    <option key={method.id} value={method.id}>
-                      {method.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            {form.category === "car" && form.carRecord !== "cost" ? null : (
-              <Field label="Merchant" hint="Optional.">
-                <TextBox maxLength={80} value={form.merchant} onChange={(event) => setForm({ ...form, merchant: event.target.value })} />
-              </Field>
-            )}
-          </div>
-          {form.category === "car" && carMethod === "logbook" && form.carRecord !== "cost" ? (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="From">
-                <TextBox maxLength={80} placeholder="Home" value={form.tripFrom} onChange={(event) => setForm({ ...form, tripFrom: event.target.value })} />
-              </Field>
-              <Field label="To">
-                <TextBox maxLength={80} placeholder="Client" value={form.tripTo} onChange={(event) => setForm({ ...form, tripTo: event.target.value })} />
-              </Field>
-              <Field label="Why">
-                <select className={inputClass} value={form.tripPurpose} onChange={(event) => setForm({ ...form, tripPurpose: event.target.value as TripPurpose })}>
-                  <option value="work">Work</option>
-                  <option value="self-education">Self-education</option>
-                </select>
-              </Field>
-            </div>
-          ) : null}
-          {form.category === "car" && form.carRecord !== "cost" && tripPresets.length > 0 ? (
-            <div className="mt-3">
-              <p className="text-sm font-semibold">Quick trips</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {tripPresets.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={cx(buttonClass.ghost, "min-h-10")}
-                    onClick={() =>
-                      setForm({
-                        ...form,
-                        description: preset.label,
-                        kilometres: String(preset.kilometres),
-                        vehicle: preset.vehicle,
-                        tripPurpose: preset.purpose,
-                        tripTimes: "1",
-                      })
-                    }
-                  >
-                    {preset.label} · {preset.kilometres} km
-                  </button>
+            <Field label="Paid by">
+              <select className={inputClass} value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value as PaymentMethod })}>
+                {PAYMENT_METHODS.map((method) => (
+                  <option key={method.id} value={method.id}>
+                    {method.label}
+                  </option>
                 ))}
-              </div>
-            </div>
-          ) : null}
-          {form.category === "car" && form.carRecord !== "cost" && previousTrips.length > 0 ? (
-            <div className="mt-3">
-              <Field label="Use a trip again">
-                <select
-                  className={inputClass}
-                  value=""
-                  onChange={(event) => {
-                    const trip = previousTrips.find((item) => item.id === event.target.value);
-                    if (!trip) return;
-                    setForm({
-                      ...form,
-                      description: trip.description,
-                      kilometres: trip.kilometres == null ? "" : String(trip.kilometres),
-                      tripFrom: trip.tripFrom ?? "",
-                      tripTo: trip.tripTo ?? "",
-                      tripPurpose: trip.tripPurpose === "self-education" ? "self-education" : "work",
-                      tripTimes: "1",
-                      vehicle: trip.vehicle ?? "",
-                    });
-                  }}
-                >
-                  <option value="">Choose a saved trip</option>
-                  {previousTrips.map((trip) => (
-                    <option key={trip.id} value={trip.id}>
-                      {trip.tripFrom && trip.tripTo ? `${trip.tripFrom} to ${trip.tripTo}` : trip.description}
-                      {trip.kilometres ? ` · ${trip.kilometres} km` : ""}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          ) : null}
-          {form.category === "car" && carMethod === "logbook" && form.carRecord === "cost" ? (
-            <div className="mt-3 sm:max-w-xs">
-              <Field label="Paid by">
-                <select className={inputClass} value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value as PaymentMethod })}>
-                  {PAYMENT_METHODS.map((method) => (
-                    <option key={method.id} value={method.id}>
-                      {method.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          ) : null}
+              </select>
+            </Field>
+            <Field label="Merchant" hint="Optional.">
+              <TextBox maxLength={80} value={form.merchant} onChange={(event) => setForm({ ...form, merchant: event.target.value })} />
+            </Field>
+          </div>
           {form.category === "laundry" ? (
             <div className="mt-3">
               <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-ink p-1" role="group" aria-label="Laundry entry">
@@ -1040,20 +892,6 @@ export function ExpenseManager({
             </div>
           </div>
 
-          {form.category === "car" && carMethod !== "logbook" && Number.isFinite(Number(form.kilometres)) && Number(form.kilometres) > 0 ? (
-            <p className="mt-3 text-sm text-fog">{carPreview(form.kilometres, form.vehicle, expenses, form.id, year.carCentsPerKm)}</p>
-          ) : null}
-          {form.category === "car" && carMethod === "logbook" && form.carRecord !== "cost" ? (
-            <p className="mt-3 text-sm text-fog">
-              {form.tripPurpose === "self-education"
-                ? "A trip from home or work to the course and back can be claimable. A trip that continues on to work or home after the course is not. "
-                : ""}
-              This trip adds kilometres to the logbook. It does not add a dollar amount.
-            </p>
-          ) : null}
-          {form.category === "car" && carMethod === "logbook" && form.carRecord === "cost" ? (
-            <p className="mt-3 text-sm text-fog">This cost counts once the logbook is ready. The claim is the work-use percentage of the bill.</p>
-          ) : null}
           {preview === "immediate" && Number.isFinite(workUse) ? (
             <p className="mt-3 text-sm text-fog">$300 or under · immediate write-off of {formatMoney(portionCents(amountValue, workUse) / 100)}</p>
           ) : null}
@@ -1127,7 +965,7 @@ export function ExpenseManager({
                 >
                   <span className="text-sm font-semibold">{label}</span>
                   <span className="flex items-center gap-2 text-xs text-fog">
-                    {items.length} · {formatCents(cents)}
+                    {items.length} · <span className="dr-figure">{formatCents(cents)}</span>
                     <ChevronDown size={16} className={cx("shrink-0 transition", open && "rotate-180")} aria-hidden />
                   </span>
                 </button>
@@ -1234,19 +1072,6 @@ function ReceiptBody({ src, compact = false }: { src: string; compact?: boolean 
     );
   }
   return <span className="inline-flex rounded-lg border border-line px-3 py-2 text-sm font-semibold text-amber-700 dark:text-amber-300">{label}</span>;
-}
-
-function carPreview(kilometres: string, vehicle: string, expenses: Expense[], editingId: string, centsPerKm: number): string {
-  const entered = Number(kilometres);
-  const hundredths = Math.round(entered * 100);
-  const tripCents = Math.round((hundredths * centsPerKm) / 100);
-  const name = vehicleName(vehicle);
-  const logged = expenses
-    .filter((expense) => expense.category === "car" && expense.id !== editingId && vehicleName(expense.vehicle) === name)
-    .reduce((sum, expense) => sum + Math.round((expense.kilometres ?? 0) * 100), 0);
-  const total = (logged + hundredths) / 100;
-  const cap = total > 5000 ? " Only the first 5,000 km for this car count." : "";
-  return `${formatKilometres(hundredths / 100)} km × ${formatCents(centsPerKm)} = ${formatCents(tripCents)}.${cap}`;
 }
 
 function carLine(expense: Expense, claimCents: number, method: CarMethod): string {

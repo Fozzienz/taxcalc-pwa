@@ -215,7 +215,7 @@ export function AssetManager({
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <Laptop className="mt-0.5 text-rose-700 dark:text-rose-300" size={18} aria-hidden />
+            <Laptop className="mt-0.5 shrink-0 text-rose-700 dark:text-rose-300" size={18} aria-hidden />
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Depreciating assets</h2>
               <p className="mt-1 text-sm leading-6 text-fog">
@@ -424,7 +424,7 @@ export function AssetManager({
                 >
                   <span className="text-sm font-semibold">{label}</span>
                   <span className="flex items-center gap-2 text-xs text-fog">
-                    {items.length} · {formatCents(cents)}
+                    {items.length} · <span className="dr-figure">{formatCents(cents)}</span>
                     <ChevronDown size={16} className={cx("shrink-0 transition", open && "rotate-180")} aria-hidden />
                   </span>
                 </button>

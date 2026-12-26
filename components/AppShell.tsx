@@ -187,18 +187,18 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b border-line/80 bg-ink/80 backdrop-blur-xl">
-        <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6">
-          <div className="shrink-0">
+        <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center gap-1.5 px-2 py-2 sm:gap-3 sm:px-6">
+          <div className="min-w-0 flex-1">
             <h1 className="sr-only">DeductaRoo, Australian Tax Deduction Log</h1>
-            <BrandLogo className="h-8 w-auto max-w-none sm:h-12" />
+            <BrandLogo />
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <label className="sr-only" htmlFor="income-year">
               Income year
             </label>
             <select
               id="income-year"
-              className="min-h-10 w-auto rounded-xl border border-line bg-panel px-2 text-xs shadow-sm sm:hidden"
+              className="year-select min-h-10 w-auto rounded-xl border border-line bg-panel shadow-sm sm:hidden"
               value={store.year.id}
               onChange={(event) => store.setYear(event.target.value as YearId)}
             >
@@ -233,7 +233,7 @@ export function AppShell({ changelogVersion = null }: { changelogVersion?: strin
             </button>
           </div>
         </div>
-        <p className="mx-auto flex w-full max-w-6xl items-center gap-1.5 px-3 pb-2 text-xs text-fog sm:hidden">
+        <p className="mx-auto flex w-full max-w-6xl items-center gap-1.5 px-2 pb-2 text-xs text-fog sm:hidden">
           <ShieldCheck size={14} /> Independent of the ATO
         </p>
         <div className="mx-auto hidden w-full max-w-6xl items-center justify-between gap-3 px-6 pb-3 sm:flex">

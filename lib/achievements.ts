@@ -121,6 +121,13 @@ export function mileageForCar(expenses: readonly Expense[], centsPerKm: number, 
   };
 }
 
+/** The first kilometre mark this car has not reached, or null once it is at the cap. */
+export function nextCheckpoint(kilometres: number): { mark: number; remaining: number } | null {
+  const mark = MILEAGE_MARKS.find((item) => kilometres < item);
+  if (mark === undefined) return null;
+  return { mark, remaining: Math.round((mark - kilometres) * 100) / 100 };
+}
+
 export function logbookProgress(expenses: readonly Expense[], logbook: CarLogbook | undefined, asOf: string) {
   const summary = summariseLogbook(expenses, logbook, asOf);
   const weeks = Math.max(0, Math.min(12, summary.weeks));

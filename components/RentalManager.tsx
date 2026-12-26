@@ -130,7 +130,7 @@ export function RentalManager({
     <div className="space-y-4">
       <Panel>
         <div className="flex items-start gap-3">
-          <Building2 className="mt-0.5 text-violet-700 dark:text-violet-300" size={18} aria-hidden />
+          <Building2 className="mt-0.5 shrink-0 text-violet-700 dark:text-violet-300" size={18} aria-hidden />
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Rental properties</h2>
             <p className="mt-1 text-sm leading-6 text-fog">
@@ -417,7 +417,7 @@ function RentalMonths({
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold">{formatCents(toCents(expense.amount))}</p>
+                      <p className="dr-figure text-sm font-semibold">{formatCents(toCents(expense.amount))}</p>
                       <button type="button" className="mt-1 text-xs font-semibold text-rose" onClick={() => onDelete(expense.id)}>
                         Delete
                       </button>

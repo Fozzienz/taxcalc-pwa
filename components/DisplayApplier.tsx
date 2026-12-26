@@ -22,7 +22,7 @@ export function DisplayApplier({
       document.documentElement.style.fontSize = TEXT_SCALE_PX[textScale];
       if (retro) document.documentElement.setAttribute("data-theme", "retro");
       else document.documentElement.removeAttribute("data-theme");
-      const themeColor = retro ? "#0a0b1a" : dark ? "#070c18" : "#f8fafc";
+      const themeColor = retro ? "#090718" : dark ? "#070c18" : "#f8fafc";
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
     };
     apply();

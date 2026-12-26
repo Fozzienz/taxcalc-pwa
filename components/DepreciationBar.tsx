@@ -54,8 +54,8 @@ export function DepreciationBar({
   if (!achievementsEnabled) {
     return (
       <div className="mt-2">
-        <div className="h-2 overflow-hidden rounded-full bg-ink">
-          <div className="h-full rounded-full bg-mint" style={{ width: `${plainPercent}%` }} />
+        <div className="dr-track h-2 overflow-hidden rounded-full bg-ink">
+          <div className="dr-bar h-full rounded-full bg-mint" style={{ width: `${plainPercent}%` }} />
         </div>
         <p className="mt-1 text-xs text-fog">
           {formatCents(claimedCents)} claimed

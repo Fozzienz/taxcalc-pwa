@@ -22,7 +22,7 @@ const TOPICS: { id: string; title: string; body: string[] }[] = [
   {
     id: "recovery-key",
     title: "Recovery key",
-    body: ["The recovery key is shown once, on the first sign-in. DeductaRoo does not keep a readable copy. Save it somewhere you can still open. A password reset asks for that key. Without it, the new password cannot open the records."],
+    body: ["After you create an account, open the link in the confirmation email, then enter your password. The recovery key is shown once, on that first sign-in. DeductaRoo does not keep a readable copy. Save it somewhere you can still open. A password reset asks for that key. Without it, the new password cannot open the records."],
   },
   {
     id: "change-password",
@@ -53,9 +53,9 @@ const TOPICS: { id: string; title: string; body: string[] }[] = [
     id: "car-kilometres",
     title: "Car expenses",
     body: [
-      "On Expenses, choose Car. The Car switch on that page is for the whole income year: cents per kilometre, or a logbook. One car cannot use both in the same year.",
-      "Cents per kilometre multiplies the work kilometres by the ATO rate: 88 cents in 2025–26 and 91 cents in 2026–27. The claim stops at 5,000 km for each car. The rate already covers fuel, registration, insurance, servicing, and decline in value. The car card on Expenses shows one car at a time, because that cap is for each car. A saved trip can be logged for today, and Undo takes it back.",
-      "A logbook needs a start date, the opening odometer, each work trip, and the closing odometer after at least 12 continuous weeks. Work use is the work kilometres divided by all the kilometres in those weeks. A fuel receipt is claimed at that percentage. Trips do not add a dollar amount. Mark the car under Assets and the same percentage is used for decline in value. A past trip can be chosen again from the list in the trip box. The question mark beside Car explains both methods.",
+      "On Expenses, add a trip on Car kilometres. Add expense is for the other categories. The Car switch on that page is for the whole income year: cents per kilometre, or a logbook. One car cannot use both in the same year.",
+      "Cents per kilometre multiplies the work kilometres by the ATO rate: 88 cents in 2025–26 and 91 cents in 2026–27. The claim stops at 5,000 km for each car. The rate already covers fuel, registration, insurance, servicing, and decline in value. The car card on Expenses shows one car at a time, because that cap is for each car. A saved trip can be logged for today, and Undo takes it back for about three seconds. After that, delete the trip from the list.",
+      "A logbook needs a start date, the opening odometer, each work trip, and the closing odometer after at least 12 continuous weeks. Work use is the work kilometres divided by all the kilometres in those weeks. A fuel receipt is claimed at that percentage. Trips do not add a dollar amount. Add the trip, or the running cost, on Car kilometres. Mark the car under Assets and the same percentage is used for decline in value. A past trip can be chosen again from the list in the trip box. The question mark beside Car explains both methods.",
       "Keep a note of how you worked the kilometres out. Trips between home and your regular workplace are not included. A trip from home or work to a course and back can be self-education. A trip that continues on to work or home after the course is not.",
     ],
   },

@@ -1,13 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Oxanium, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
 import { ViewportLock } from "@/components/ViewportLock";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
+const fontSans = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-sans", display: "swap" });
+/* Retro only, so they are not fetched ahead of time for the Default look. */
+const fontRetro = Oxanium({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-retro", display: "swap", preload: false });
+const fontMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-mono", display: "swap", preload: false });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://taxcalc-pwa.vercel.app";
 
@@ -63,7 +62,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-AU" className={`${inter.variable} h-full`} suppressHydrationWarning>
+    <html lang="en-AU" className={`${fontSans.variable} ${fontRetro.variable} ${fontMono.variable} h-full`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -71,7 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className={`${inter.className} min-h-full bg-ink font-sans text-paper antialiased`}>
+      <body className="min-h-full bg-ink font-sans text-paper antialiased">
         <ViewportLock />
         {children}
       </body>
