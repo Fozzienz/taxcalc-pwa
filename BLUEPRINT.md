@@ -11,17 +11,17 @@ What is in the app, and what is waiting. This is a working list, not a promise o
 - Vault key created in the browser. Password and recovery key wrap it. Supabase stores the wraps, salts, and ciphertext.
 - Signing in opens that account's encrypted records on the device. Later changes are encrypted and stored with the account.
 - Change password from Account. The new password re-wraps the vault. The recovery key stays the same.
-- Sign-up confirmation and password reset use Supabase's built-in email.
+- Sign-up confirmation and password reset use Supabase's built-in email. The confirmation link signs the browser in, and the first password entry then makes the vault, after Supabase accepts that password.
 - The vault key stays in memory only. A refresh asks for the password again. No device PIN or biometrics.
 
 ## Later
 
-- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are on production. Privacy, export checks, and the two-look fonts are still waiting.
+- The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are on production. The two-look fonts, the 1987 Retro look, greyscale exports, and the Section 7 checks are built and wait for release. Sign-in with an existing account still needs Adam to type the password.
 - A public marketing site, after the app has both looks. The plan is Phase 9. Decided: `/` is the marketing home, `/app` is the signed-in app, and there is no pricing page until the domain is owned. Payments later with Stripe.
 
 ## DeductaRoo plan
 
-Status: decisions recorded 24 December 2026. Sections 1 to 6 are on production as 0.9.0. Section 7 is next.
+Status: decisions recorded 24 December 2026. Sections 1 to 6 are on production as 0.9.0. Section 7 is built and waits for release. Phase 9, the marketing site, is next.
 
 Each section is its own branch and pull request, in order, with an entry under Unreleased in `CHANGELOG.md`. Historical changelog entries keep the TaxTrack name.
 
@@ -46,7 +46,8 @@ Each section is its own branch and pull request, in order, with an entry under U
 Things to handle when wiring it in:
 
 - Every SVG is one PNG wrapped in an SVG file, with no vector paths. They blur when enlarged and cannot be recoloured with CSS. One look is about 4 to 5.5 MB compressed, so badges load only when the drawer opens.
-- Retro has no `logo-horizontal.svg` or `logo-mark.svg`, so the header needs its own mapping.
+- Pack v6 added `logo-horizontal.svg` and `logo-mark.svg` for Retro. Its Default `logo-horizontal.svg` cut off the last letter, its Retro wordmark relied on a font an image cannot load, and its `og-image.png` ran a label off the edge. The copies in `public/` are repaired, so do not copy those three over again.
+- `logo-horizontal-light.svg` is ours. It is the Default header logo in dark ink, for the Light theme.
 - The grey "Deducta" in the default logos is faint on the Light theme.
 - `manifest.json` marks 8 badges as core and 8 as mini. The brief says 6 and 10. This plan follows the brief: `mileage-5000-km` and `wfh-500-hrs` are milestone pins.
 - Decided: the share image should say "Accountant-Ready Exports". On 24 December 2026 the file in `public/og-image.png` still said "ATO-Ready Exports", and the footer still showed `deductaroo.com.au`. Section 1 uses the current file until the replacement lands.
@@ -68,7 +69,7 @@ Fix: pass the whole year through, and add checks to `scripts/self-check.ts` for 
 - Look sits under Menu, Display. Achievements sits under Menu, Features. No header button.
 - The look stays on the device. The achievements switch syncs, encrypted, with the other settings.
 - Retro is always dark. While it is on, Light and System wait.
-- Retro uses the Synthwave logo in the header, and the Memphis logo on the splash and sign-in.
+- Both looks use `logo-horizontal.svg` in the header from 360px, and `logo-mark.svg` below that. Splash and sign-in use `logo.svg`. On a phone the logo takes the space the header controls leave, up to 185px.
 - The mileage track is for one car, because the 5,000 km cap is for each car. A Logbook year shows kilometres and logbook progress, with no 5,000 km track.
 - A quick trip saves a trip dated today, with the saved purpose, and offers Undo.
 - The monthly working-from-home goal stays off until it is set. A week of only leave or public holidays does not break a streak. Working-from-home badges count hours, including in an Actual costs year.
@@ -125,14 +126,14 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 
 ### Section 2: two looks and the achievements switch
 
-- New: `lib/themeAssets.ts` with `getThemeAsset(theme, relativePath)`, plus a header logo map for the names Retro lacks.
+- New: `lib/themeAssets.ts` with `getThemeAsset(theme, relativePath)`, plus the header logo.
 - `lib/display.ts`, `hooks/useDisplay.ts`, `components/DisplayApplier.tsx`, `app/layout.tsx`: store `uiTheme` (`default` or `retro`) and set `data-theme="retro"` before first paint, so the page does not flash.
 - `app/globals.css`: under `html[data-theme="retro"]`, point the app's existing tokens at the pack's retro colours. Components keep their classes, and Default does not change. Add the faint grid. The `main[data-section]` accents need retro values.
 - `uiTheme` stays on the device, beside the current theme. `gamificationEnabled` defaults on and syncs as an optional setting in `lib/types.ts`, `lib/backup.ts` (validate, export, restore, merge), and `hooks/useTaxStore.ts`.
 - `components/MenuDrawer.tsx`: Look goes under Display, beside the existing Theme (Dark, Light, System). Achievements goes under Features, beside Rental Properties. The phone header is already full.
-- Retro is dark only. While it is on, Light and System wait. The header uses `logo-synthwave.svg`. Splash and sign-in use `logo.svg`.
+- Retro is dark only. While it is on, Light and System wait. Splash and sign-in use `logo.svg`.
 - The reduced-motion rule in `app/globals.css` already covers the whole app. Movement driven by JavaScript must check it as well.
-- The two-look fonts wait for Section 7. Default stays Plus Jakarta Sans. Retro uses Plus Jakarta Sans for body copy, Oxanium for headings, and Space Mono for figures.
+- The two-look fonts are in Section 7. Default is Plus Jakarta Sans. Retro uses Plus Jakarta Sans for body copy, Oxanium for headings, and Space Mono for figures.
 
 ### Section 3: car kilometres
 
@@ -142,6 +143,7 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 - In a Logbook year the cap does not apply. Show kilometres and logbook progress, with no 5,000 km track.
 - The dollar figure comes from the same function as the summary, so they always agree.
 - Quick trips: `tripPresets` (label, kilometres, car, purpose) as an optional list in `lib/types.ts`, `lib/backup.ts`, and `hooks/useTaxStore.ts`. One tap saves a trip dated today through `saveExpense`, with the saved purpose, and offers Undo. It works in both car methods and sits beside "Use a trip again".
+- A trip, and a logbook running cost, is added on Car kilometres. Add expense starts with Category and does not offer Car. Opening a saved car record from the list opens that same car form.
 - With achievements off: a plain progress bar. Quick trips stay, because they are a tool.
 
 ### Section 4: working from home
@@ -178,11 +180,11 @@ There are no HKDF steps, info strings, or cipher headers in this app.
 
 ### Section 7: privacy, exports, checks
 
-- `lib/pdfPrintTheme.ts` becomes greyscale. It has a blue accent and an amber notice now. `lib/reportWorkbook.ts` is checked for the same. Neither reads the look or the achievements switch. No badges in any export.
+- `lib/pdfPrintTheme.ts` and the two print logos are greyscale. `lib/reportWorkbook.ts` sets no colours. Neither reads the look or the achievements switch. No badges in any export.
 - Backup zips stay readable, so an accountant can open them. The FAQ says they are not encrypted.
 - Achievements add no tables, columns, analytics, or requests. Anything saved goes inside the existing encrypted record.
 - An older open copy of the app drops settings it does not know, then saves. New fields are optional, and losing one must never affect tax records.
-- Dual-theme fonts, still to do:
+- Dual-theme fonts, done:
   - Default (`default`): Plus Jakarta Sans for all UI copy, headings, and `tabular-nums` figures.
   - Retro (`retro`): Plus Jakarta Sans for body copy and tables, Oxanium for headings and uppercase section eyebrows, and Space Mono with `tabular-nums` for currency totals, odometer kilometres, working-from-home hours, and dates.
   - PDF summaries and Excel workbooks stay on standard print fonts, whichever look is on.
@@ -215,7 +217,9 @@ Today `/` is the signed-in app (`app/page.tsx`, `components/AppShell.tsx`, `comp
 - Decided: public `/` is the marketing home, and the signed-in app moves to `/app`, the same split StaxQ uses.
 - Decided: sign-up only for now, with no pricing page, until the domain is owned. Payments are planned later with Stripe.
 - Home page, in this order: short hero, Get started and Sign in, a security strip, real screenshots, why cards, then a closing sign-up.
-- Screenshots are of the real app, with sample records, in both the Default look and the 80s Retro look, on a phone and on a desktop. Show the summary, working from home, expenses, car, and assets.
+- The marketing site itself uses the modern Default look. It does not switch to Retro.
+- Screenshots are of the real app, with sample records, on a phone and on a desktop. Show the summary, working from home, expenses, car, and assets. Each picture shows the Default look and the Retro look side by side.
+- Those screenshots, and the information beside them, must keep up with the live app. When a screen, label, or figure in the app changes, the marketing pictures and the wording change with it.
 - Header and footer link to Help, Changelog, Terms, and Privacy. Keep "Australian Tax Deduction Log" and "Independent of the ATO". Say it is not tax advice and does not lodge.
 - Sign-up keeps the current rule in `components/AuthScreen.tsx`: the Terms and Privacy Policy box must be ticked before Create account works. The marketing Get started button opens that sign-up.
 - Files: new marketing pages and components, `app/page.tsx`, `app/layout.tsx`, `components/AuthScreen.tsx`, `components/AppShell.tsx`.

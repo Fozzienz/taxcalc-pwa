@@ -11,6 +11,9 @@
   --sky: #0ea5e9;
   --fog: #64748b;
   --paper: #0f172a;
+  --dr-font-body: var(--font-sans), system-ui, sans-serif;
+  --dr-font-display: var(--font-sans), system-ui, sans-serif;
+  --dr-font-figure: var(--font-sans), system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -28,13 +31,20 @@ html.dark {
 }
 
 html[data-theme="retro"] {
-  --ink: #0a0b1a;
-  --panel: #111328;
-  --line: #2a2d55;
-  --mint: #00f0ff;
+  --dr-font-display: var(--font-retro), var(--font-sans), sans-serif;
+  --dr-font-figure: var(--font-mono), ui-monospace, monospace;
+  --dr-bg-canvas: #090718;
+  --dr-bg-card: #120e2b;
+  --dr-neon-pink: #ff2a85;
+  --dr-neon-cyan: #00f0ff;
+  --dr-neon-lime: #39ff14;
+  --ink: var(--dr-bg-canvas);
+  --panel: var(--dr-bg-card);
+  --line: #3a2f66;
+  --mint: var(--dr-neon-cyan);
   --gold: #ffd166;
-  --rose: #ff2a85;
-  --sky: #39ff14;
+  --rose: var(--dr-neon-pink);
+  --sky: var(--dr-neon-lime);
   --fog: #c4b5fd;
   --paper: #ffffff;
   color-scheme: dark;
@@ -50,8 +60,8 @@ html[data-theme="retro"] {
   --color-sky: var(--sky);
   --color-fog: var(--fog);
   --color-paper: var(--paper);
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-inter), ui-monospace, monospace;
+  --font-sans: var(--dr-font-body);
+  --font-mono: var(--dr-font-figure);
 }
 
 html,
@@ -70,8 +80,7 @@ body {
     radial-gradient(1200px 520px at 50% -220px, color-mix(in srgb, var(--mint) 16%, transparent), transparent 70%),
     var(--ink);
   color: var(--paper);
-  font-family: var(--font-sans);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-family: var(--dr-font-body);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -115,6 +124,22 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The phone income-year picker, with a small arrow so the logo has more room. */
+.year-select {
+  appearance: none;
+  padding: 0 1.15rem 0 0.45rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right 0.35rem center;
+  background-repeat: no-repeat;
+  background-size: 0.65rem;
+}
+
+/* Edge adds its own eye to a password field. The app has one already. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 .focus-ring:focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
@@ -143,20 +168,189 @@ html[data-theme="retro"] .theme-logo-default {
 }
 
 html[data-theme="retro"] .brand-logo-retro {
-  display: inline-flex;
+  display: block;
 }
 
 html[data-theme="retro"] .theme-logo-retro {
   display: block;
 }
 
+.dr-heading {
+  font-family: var(--dr-font-display);
+}
+
+.dr-figure {
+  font-family: var(--dr-font-figure);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1987 look. Headings and small capitals use the display face, figures stay plain white. */
+html[data-theme="retro"] :is(h1, h2, h3, h4, .uppercase) {
+  font-family: var(--dr-font-display);
+}
+
+html[data-theme="retro"] main :is(h1, h2) {
+  text-shadow: 0 0 16px rgba(255, 42, 133, 0.6);
+}
+
+html[data-theme="retro"] main .font-mono:is(.text-mint, .text-fog, .text-emerald-700) {
+  color: var(--paper);
+}
+
 html[data-theme="retro"] body {
   background:
-    linear-gradient(color-mix(in srgb, var(--mint) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--mint) 7%, transparent) 1px, transparent 1px),
-    radial-gradient(900px 420px at 50% -180px, color-mix(in srgb, var(--rose) 18%, transparent), transparent 68%),
+    linear-gradient(rgba(255, 42, 133, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.06) 1px, transparent 1px),
+    radial-gradient(900px 420px at 50% -180px, rgba(255, 42, 133, 0.18), transparent 68%),
     var(--ink);
-  background-size: 36px 36px, 36px 36px, auto, auto;
+  background-size: 28px 28px, 28px 28px, auto, auto;
+}
+
+html[data-theme="retro"] header {
+  border-bottom-color: rgba(255, 42, 133, 0.45);
+}
+
+html[data-theme="retro"] .dr-track {
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.35);
+}
+
+html[data-theme="retro"] .dr-bar {
+  background: linear-gradient(90deg, var(--dr-neon-pink), var(--dr-neon-cyan));
+}
+
+html[data-theme="retro"] nav[aria-label="Sections"] button[aria-current="page"] {
+  border-color: var(--dr-neon-pink);
+  background: rgba(255, 42, 133, 0.12);
+  color: var(--dr-neon-cyan);
+  box-shadow:
+    0 0 14px rgba(255, 42, 133, 0.5),
+    inset 0 0 10px rgba(0, 240, 255, 0.28);
+}
+
+html[data-theme="retro"] .dr-road {
+  border: 1.5px solid var(--dr-neon-cyan);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 42, 133, 0.75),
+    0 0 16px rgba(0, 240, 255, 0.25);
+}
+
+html[data-theme="retro"] .dr-checkpoint {
+  border-color: var(--dr-neon-pink);
+  box-shadow: 0 0 12px rgba(255, 42, 133, 0.45);
+}
+
+html[data-theme="retro"] .dr-tick-on {
+  box-shadow: 0 0 8px var(--dr-neon-cyan);
+}
+
+html[data-theme="retro"] .dr-undo-toast {
+  border-color: var(--dr-neon-pink);
+  box-shadow: 0 0 18px rgba(255, 42, 133, 0.4);
+}
+
+@keyframes deductaroo-undo-toast {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+.dr-undo-toast {
+  animation: deductaroo-undo-toast 0.2s ease-out;
+}
+
+/* A saved trip as a cassette. Drawn in CSS, so it scales with the text size. */
+.dr-cassette {
+  --shell: #14b8b0;
+  --shell-dark: #0b7f7b;
+  --stripe: var(--dr-neon-pink);
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--shell) 60%, white);
+  border-radius: 0.55rem;
+  background: linear-gradient(180deg, var(--shell), var(--shell-dark));
+  padding: 0.45rem 0.5rem 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 3px 0 color-mix(in srgb, var(--shell-dark) 65%, black),
+    0 0 16px color-mix(in srgb, var(--shell) 40%, transparent);
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
+}
+
+.dr-cassette-pink {
+  --shell: #f0418f;
+  --shell-dark: #b01760;
+  --stripe: var(--dr-neon-cyan);
+}
+
+.dr-cassette:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 20px color-mix(in srgb, var(--shell) 60%, transparent);
+}
+
+.dr-cassette-label {
+  display: flex;
+  width: 100%;
+  min-height: 3.6rem;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  border-bottom: 0.3rem solid var(--stripe);
+  background: #fdf6e3;
+  padding: 0.25rem 0.4rem;
+  color: #1a1433;
+  text-align: center;
+}
+
+.dr-cassette-window {
+  display: flex;
+  width: 74%;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 999px;
+  background: #1a1433;
+  padding: 0.2rem 0.35rem;
+}
+
+.dr-cassette-reel {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 0.16rem solid #fdf6e3;
+  border-radius: 999px;
+  background: repeating-conic-gradient(#fdf6e3 0 18deg, #1a1433 18deg 60deg);
+}
+
+.dr-cassette-tape {
+  width: 30%;
+  height: 0.65rem;
+  border-radius: 0.15rem;
+  background: linear-gradient(90deg, #6b4a3a 55%, #3a2f66 55%);
+}
+
+.dr-cassette-foot {
+  width: 62%;
+  height: 0.5rem;
+  background: color-mix(in srgb, var(--shell-dark) 70%, black);
+  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
+}
+
+@keyframes deductaroo-reel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dr-cassette:is(:hover, :active) .dr-cassette-reel {
+  animation: deductaroo-reel 1.1s linear infinite;
 }
 
 .panel {
@@ -179,17 +373,22 @@ html.dark main[data-section="expenses"] { --section: #fcd34d; }
 html.dark main[data-section="assets"] { --section: #fda4af; }
 html.dark main[data-section="rentals"] { --section: #c4b5fd; }
 
-html[data-theme="retro"] main[data-section="dashboard"] { --section: #00f0ff; }
-html[data-theme="retro"] main[data-section="calendar"] { --section: #39ff14; }
-html[data-theme="retro"] main[data-section="expenses"] { --section: #ffd166; }
-html[data-theme="retro"] main[data-section="assets"] { --section: #ff2a85; }
-html[data-theme="retro"] main[data-section="rentals"] { --section: #c4b5fd; }
-
 main[data-section] .panel {
   border-color: color-mix(in srgb, var(--section) 50%, var(--line));
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--section) 28%, transparent),
     0 0 24px color-mix(in srgb, var(--section) 34%, transparent);
+}
+
+/* Every Retro card has the same pink edge with cyan inside it. */
+html[data-theme="retro"] .panel,
+html[data-theme="retro"] main[data-section] .panel {
+  border: 1.5px solid rgba(255, 42, 133, 0.65);
+  background: var(--dr-bg-card);
+  box-shadow:
+    0 0 18px rgba(255, 42, 133, 0.22),
+    inset 0 0 0 1.5px rgba(0, 240, 255, 0.55),
+    inset 0 0 14px rgba(0, 240, 255, 0.14);
 }
 
 .pb-safe {
@@ -237,6 +436,18 @@ main[data-section] .panel {
 .taxtrack-splash-progress {
   background: linear-gradient(90deg, #38bdf8, #0ea5e9, #d4af37);
   animation: taxtrack-splash-progress 1.35s ease-in-out infinite;
+}
+
+html[data-theme="retro"] .taxtrack-splash {
+  background: var(--ink);
+}
+
+html[data-theme="retro"] #taxtrack-instant-boot-splash {
+  background: var(--ink) !important;
+}
+
+html[data-theme="retro"] .taxtrack-splash-progress {
+  background: linear-gradient(90deg, var(--dr-neon-pink), var(--dr-neon-cyan));
 }
 
 .taxtrack-splash-leave {

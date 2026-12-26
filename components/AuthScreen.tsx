@@ -6,20 +6,35 @@ import { KeyRound } from "lucide-react";
 import { DISCLAIMER } from "@/lib/ato-rules";
 import {
   accountError,
-  fetchVaultProfileKeys,
   finishPasswordReset,
+  isUnconfirmedEmail,
+  resendConfirmation,
   sendPasswordReset,
   signInAccount,
   signOutAccount,
   signUpAccount,
+  unlockAccount,
+  vaultIsMissing,
 } from "@/lib/account";
-import { unlockVaultWithPassword } from "@/lib/crypto/vaultCrypto";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
-import { clearPasswordRecovery, getVaultKey, passwordRecoveryPending, recoveryHoldActive, setRecoveryHold, setVaultKey, subscribeVault } from "@/lib/vaultSession";
+import { clearPasswordRecovery, getVaultKey, passwordRecoveryPending, recoveryHoldActive, setRecoveryHold, subscribeVault } from "@/lib/vaultSession";
 import { LegalLinks } from "@/components/LegalLinks";
-import { buttonClass, Field, Panel, TextBox } from "@/components/ui";
+import { buttonClass, Field, Panel, PasswordBox, TextBox } from "@/components/ui";
 
 type Mode = "signin" | "signup" | "forgot";
+
+/** What an email link left in the address when it could not sign this browser in. */
+function readFailedLink(): { error?: string; notice?: string } | null {
+  const url = new URL(window.location.href);
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const code = url.searchParams.get("error_code") ?? hash.get("error_code");
+  const failed = url.searchParams.has("error") || hash.has("error");
+  if (!failed && !url.searchParams.has("code")) return null;
+  window.history.replaceState(window.history.state, "", url.pathname);
+  if (code === "otp_expired") return { error: "That email link has expired or was already used. If your account is confirmed, sign in. If not, sign in to be offered a new link." };
+  if (failed) return { error: "That email link did not work. Sign in, or ask for a new link." };
+  return { notice: "That link was opened in a different browser from the one that asked for it. If you were confirming your email, sign in now. If you were resetting your password, ask for a new link here." };
+}
 
 export function AuthScreen() {
   const [mode, setMode] = useState<Mode>("signin");
@@ -36,6 +51,9 @@ export function AuthScreen() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [canResend, setCanResend] = useState(false);
+  const [firstOpen, setFirstOpen] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -48,14 +66,59 @@ export function AuthScreen() {
 
   useEffect(() => {
     if (!supabase) return;
-    void supabase.auth.getSession().then(({ data }) => setSessionEmail(data.session?.user.email ?? null));
+    void supabase.auth.getSession().then(({ data }) => {
+      setSessionEmail(data.session?.user.email ?? null);
+      if (data.session) return;
+      const failed = readFailedLink();
+      if (failed?.error) setError(failed.error);
+      if (failed?.notice) setNotice(failed.notice);
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setSessionEmail(session?.user.email ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!sessionEmail || unlocked) return;
+    let cancel = false;
+    vaultIsMissing()
+      .then((missing) => {
+        if (!cancel) setFirstOpen(missing);
+      })
+      .catch(() => {
+        // Unlock checks again and shows its own message.
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [sessionEmail, unlocked]);
+
+  async function resend() {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await resendConfirmation(email);
+      setNotice(`A new confirmation email is on its way to ${email.trim()}. Check the junk folder too.`);
+    } catch (caught) {
+      setError(accountError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyRecoveryKey(key: string) {
+    try {
+      await navigator.clipboard.writeText(key);
+      setCopied("yes");
+    } catch {
+      setCopied("no");
+    }
+  }
+
   async function submit() {
     setError(null);
     setNotice(null);
+    setCanResend(false);
     if (!email.trim()) {
       setError("Enter your email.");
       return;
@@ -82,7 +145,8 @@ export function AuthScreen() {
       if (mode === "signup") {
         const result = await signUpAccount(email, password);
         if (result.confirmEmail) {
-          setNotice("Check your email and confirm the account, then sign in. DeductaRoo shows the recovery key on that first sign-in.");
+          setNotice(`Open the link we sent to ${email.trim()}, then enter your password here. DeductaRoo shows the recovery key once, on that first sign-in.`);
+          setCanResend(true);
           setMode("signin");
           return;
         }
@@ -92,9 +156,11 @@ export function AuthScreen() {
       }
       const shown = await signInAccount(email, password);
       setPassword("");
+      setConfirm("");
       if (shown) setRecoveryKey(shown);
     } catch (caught) {
       setError(accountError(caught));
+      if (isUnconfirmedEmail(caught)) setCanResend(true);
     } finally {
       setBusy(false);
     }
@@ -102,20 +168,16 @@ export function AuthScreen() {
 
   async function unlock() {
     setError(null);
-    if (!supabase || password.length < 8) {
+    if (!sessionEmail || password.length < 8) {
       setError("Enter the password for this account.");
       return;
     }
     setBusy(true);
     try {
-      const { data, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      const userId = data.user?.id;
-      if (!userId) throw new Error("Sign in again.");
-      const profile = await fetchVaultProfileKeys(userId);
-      if (!profile.passwordWrappedKey || !profile.encryptionSalt) throw new Error("This account has no vault yet. Sign in again from the email screen.");
-      setVaultKey(await unlockVaultWithPassword(password, profile.encryptionSalt, profile.passwordWrappedKey));
+      const shown = await unlockAccount(sessionEmail, password);
       setPassword("");
+      setConfirm("");
+      if (shown) setRecoveryKey(shown);
     } catch (caught) {
       setError(accountError(caught));
     } finally {
@@ -165,6 +227,7 @@ export function AuthScreen() {
             onClick={() => {
               setMode(value);
               setAcceptedTerms(false);
+              setCanResend(false);
               setError(null);
               setNotice(null);
             }}
@@ -186,12 +249,12 @@ export function AuthScreen() {
         </Field>
         {mode === "forgot" ? null : (
           <Field label="Password">
-            <TextBox type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordBox autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
         )}
         {mode === "signup" ? (
           <Field label="Confirm password">
-            <TextBox type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+            <PasswordBox autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
         ) : null}
         {mode === "signup" ? (
@@ -221,8 +284,13 @@ export function AuthScreen() {
             </label>
           </div>
         ) : null}
-        {error ? <p className="text-sm text-rose">{error}</p> : null}
-        {notice ? <p className="text-sm text-fog">{notice}</p> : null}
+        {error ? <p role="alert" className="text-sm text-rose">{error}</p> : null}
+        {notice ? <p role="status" className="text-sm text-fog">{notice}</p> : null}
+        {canResend && mode === "signin" ? (
+          <button type="button" className="focus-ring justify-self-start text-sm font-semibold text-mint" disabled={busy} onClick={() => void resend()}>
+            Send the confirmation email again
+          </button>
+        ) : null}
         <button type="submit" className={buttonClass.primary} disabled={busy || (mode === "signup" && !acceptedTerms)}>
           {busy ? "Working" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset email" : "Sign in"}
         </button>
@@ -263,9 +331,10 @@ export function AuthScreen() {
         <p className="mt-3 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-xs leading-5 text-paper">
           If you lose this key and the password, the encrypted records cannot be opened. DeductaRoo cannot reset them or read them.
         </p>
-        <button type="button" className={`${buttonClass.ghost} mt-3`} onClick={() => void navigator.clipboard.writeText(recoveryKey)}>
-          Copy
+        <button type="button" className={`${buttonClass.ghost} mt-3`} onClick={() => void copyRecoveryKey(recoveryKey)}>
+          {copied === "yes" ? "Copied" : "Copy"}
         </button>
+        {copied === "no" ? <p role="alert" className="mt-2 text-sm text-rose">This browser did not allow the copy. Select the key and copy it yourself.</p> : null}
         <label className="mt-4 flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1 size-4 accent-[var(--mint)]" checked={savedKey} onChange={(event) => setSavedKey(event.target.checked)} />
           <span>I have saved this recovery key.</span>
@@ -298,10 +367,10 @@ export function AuthScreen() {
           }}
         >
           <Field label="New password">
-            <TextBox type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordBox autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
           <Field label="Confirm password">
-            <TextBox type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+            <PasswordBox autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
           <Field label="Recovery key">
             <TextBox autoComplete="off" value={recoveryInput} onChange={(event) => setRecoveryInput(event.target.value)} />
@@ -317,8 +386,12 @@ export function AuthScreen() {
   } else if (sessionEmail && !unlocked) {
     body = (
       <>
-        <h1 className="text-lg font-semibold tracking-tight">Unlock</h1>
-        <p className="mt-1 text-sm leading-6 text-fog">Signed in as {sessionEmail}. Enter the password to open DeductaRoo on this device.</p>
+        <h1 className="text-lg font-semibold tracking-tight">{firstOpen ? "Email confirmed" : "Unlock"}</h1>
+        <p className="mt-1 text-sm leading-6 text-fog">
+          {firstOpen
+            ? `Signed in as ${sessionEmail}. Enter the password you just chose. DeductaRoo then sets up your encrypted records and shows the recovery key once.`
+            : `Signed in as ${sessionEmail}. Enter the password to open DeductaRoo on this device.`}
+        </p>
         <form
           className="mt-4 grid gap-3"
           onSubmit={(event) => {
@@ -327,11 +400,11 @@ export function AuthScreen() {
           }}
         >
           <Field label="Password">
-            <TextBox type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordBox autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
           {error ? <p className="text-sm text-rose">{error}</p> : null}
           <button type="submit" className={buttonClass.primary} disabled={busy}>
-            {busy ? "Unlocking" : "Unlock"}
+            {busy ? "Opening" : firstOpen ? "Continue" : "Unlock"}
           </button>
         </form>
         <button type="button" className={`${buttonClass.ghost} mt-3`} onClick={() => void signOutAccount()}>

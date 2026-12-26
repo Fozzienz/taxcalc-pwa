@@ -156,8 +156,8 @@ export function CalendarView({
           {goalError ? <p className="mt-2 text-sm text-rose">{goalError}</p> : null}
           {monthlyGoalHours ? (
             <div className="mt-3">
-              <div className="h-2 overflow-hidden rounded-full bg-ink">
-                <div className="h-full rounded-full bg-mint" style={{ width: `${goalPercent}%` }} />
+              <div className="dr-track h-2 overflow-hidden rounded-full bg-ink">
+                <div className="dr-bar h-full rounded-full bg-mint" style={{ width: `${goalPercent}%` }} />
               </div>
               <p className="mt-2 text-xs text-fog">
                 {formatHours(monthHours)} of {formatHours(monthlyGoalHours)} hours this month

@@ -52,7 +52,7 @@ export function BackupModal({
   return (
     <Modal title="Data and backup" onClose={onClose} wide>
       <p className="text-sm leading-6 text-fog">
-        Signing in opens the same encrypted records on another device. This zip is the copy you keep for the year you choose: the records, the Excel workbook, the PDF, and each receipt or invoice.
+        Signing in opens the same encrypted records on another device. This zip is the copy you keep for the year you choose: the records, the Excel workbook, the PDF, and each receipt or invoice. The zip is not encrypted, so an accountant can open it.
       </p>
       {notice ? (
         <p className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm text-gold">

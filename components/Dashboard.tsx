@@ -123,8 +123,8 @@ export function Dashboard({
                 <span className={cents > 0 ? "text-paper" : "text-fog"}>{label}</span>
                 <span className="font-mono text-fog md:shrink-0"> {formatCents(cents)}</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-paper/10">
-                <div className="h-full rounded-full bg-mint" style={{ width: cents > 0 ? `${Math.max(4, (cents / maxCents) * 100)}%` : "0%" }} />
+              <div className="dr-track h-1.5 overflow-hidden rounded-full bg-paper/10">
+                <div className="dr-bar h-full rounded-full bg-mint" style={{ width: cents > 0 ? `${Math.max(4, (cents / maxCents) * 100)}%` : "0%" }} />
               </div>
             </div>
           ))}

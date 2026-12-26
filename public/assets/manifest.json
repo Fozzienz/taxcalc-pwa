@@ -7,8 +7,8 @@
   "assetPathPattern": "/assets/{theme}/{file}",
   "coreAssets": {
     "logo": "logo.svg",
-    "logoHorizontalDefault": "logo-horizontal.svg",
-    "logoMarkDefault": "logo-mark.svg",
+    "logoHorizontal": "logo-horizontal.svg",
+    "logoMark": "logo-mark.svg",
     "logoAltRetro": "logo-synthwave.svg",
     "mascot": "mascot.svg",
     "car": "car.svg"
@@ -159,7 +159,7 @@
       "includedInZip": true
     }
   ],
-  "version": "5.0.0",
+  "version": "6.0",
   "brandIcons": {
     "faviconIco": "/favicon.ico",
     "faviconAdaptiveSvg": "/favicon.svg",

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { DELETE_ACCOUNT_PHRASE, deleteAccountAndData } from "@/lib/deleteAccount";
 import { supabase } from "@/lib/supabase/client";
-import { buttonClass, Field, Modal, TextBox } from "@/components/ui";
+import { buttonClass, Field, Modal, PasswordBox, TextBox } from "@/components/ui";
 
 export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           />
         </Field>
         <Field label="Password" required>
-          <TextBox type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <PasswordBox autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
         </Field>
       </div>
       {error ? <p className="mt-3 text-sm text-rose">{error}</p> : null}

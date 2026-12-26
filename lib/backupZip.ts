@@ -13,7 +13,7 @@ The Excel workbook and the PDF are the reports for the same year.
 receipts/ holds each photo, PDF, or Word invoice from that year.
 Those filenames match the Receipt column in the Excel report.
 
-Signing in opens the same encrypted records on another device. This zip is the copy you keep.
+Signing in opens the same encrypted records on another device. This zip is the copy you keep. It is not encrypted, so an accountant can open it.
 `;
 
 export function backupToZipBytes(file: BackupFile, extras: Record<string, Uint8Array> = {}): Uint8Array {

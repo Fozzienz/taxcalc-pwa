@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
-import { X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { Eye, EyeOff, X } from "lucide-react";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -78,6 +78,36 @@ export function TextBox({
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** A password field with an eye to show what was typed or pasted. It is hidden again whenever the field is emptied. */
+export function PasswordBox({ value, className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value"> & { value: string }) {
+  const [shown, setShown] = useState(false);
+  const visible = shown && value.length > 0;
+  return (
+    <div className="relative">
+      <input
+        {...props}
+        type={visible ? "text" : "password"}
+        value={value}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        className={cx(inputClass, "pr-12", className)}
+      />
+      <button
+        type="button"
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        disabled={value.length === 0}
+        className="focus-ring absolute right-0.5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-fog hover:text-paper disabled:opacity-40"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setShown(!visible)}
+      >
+        {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+      </button>
     </div>
   );
 }

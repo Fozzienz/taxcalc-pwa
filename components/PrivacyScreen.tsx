@@ -17,7 +17,7 @@ export function PrivacyScreen() {
     <LegalDocument
       title="Privacy"
       subtitle="What DeductaRoo holds about you, and what it cannot read."
-      lastUpdated="23 November 2026"
+      lastUpdated="26 December 2026"
       contents={CONTENTS}
     >
       <LegalSection id="who" title="1. Who we are">
@@ -80,12 +80,12 @@ export function PrivacyScreen() {
           Sign-in and the encrypted store are provided by Supabase. The website is hosted on Vercel. Those providers process the account email, authentication data, and ciphertext on our behalf. They may store that data outside Australia.
         </p>
         <p>They do not receive your password, your recovery key, or a readable copy of the records. Their own outages can stop sign-in or sync. Export a copy of your own while you can.</p>
-        <p>We do not give your information to advertisers, and we do not give the encrypted records to the ATO. A report leaves the app only when you download it or copy it yourself.</p>
+        <p>We do not give your information to advertisers, and we do not give the encrypted records to the ATO. A report leaves the app only when you download it or copy it yourself. A zip, Excel, or PDF you download is not encrypted, so an accountant can open it.</p>
       </LegalSection>
 
       <LegalSection id="retention" title="6. How long it is kept">
         <p>The account email and the encrypted records stay while the account exists. Delete account and data, in the menu, removes the sign-in and the stored records. That deletion is permanent.</p>
-        <p>A JSON, Excel, or PDF file you have already downloaded stays wherever you saved it. DeductaRoo cannot delete a copy on your computer.</p>
+        <p>A zip, Excel, or PDF file you have already downloaded stays wherever you saved it. DeductaRoo cannot delete a copy on your computer.</p>
         <p>Operational logs are kept only as long as the host and the sign-in service keep them for security.</p>
       </LegalSection>
 
