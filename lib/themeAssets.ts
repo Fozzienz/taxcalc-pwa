@@ -1,12 +1,12 @@
 import type { UiTheme } from "@/lib/display";
 
-/** Path for a themed file in `public/assets`. Both looks use the same file names. */
+/** Path for a themed file in `public/assets`. Each look uses the same file names. */
 export function getThemeAsset(theme: UiTheme, relativePath: string): string {
   const file = relativePath.replace(/^\/+/, "");
   return `/assets/${theme}/${file}`;
 }
 
-/** The mark is only for a screen under 360px. Everything wider gets the horizontal logo. */
+/** The header keeps the DeductaRoo wordmark. The mark is only used if a caller asks for the compact file. */
 export function headerLogo(theme: UiTheme, compact: boolean): string {
   return getThemeAsset(theme, compact ? "logo-mark.svg" : "logo-horizontal.svg");
 }

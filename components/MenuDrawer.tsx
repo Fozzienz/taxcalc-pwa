@@ -3,11 +3,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, Clock, MapPin, Menu, Palette, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, MapPin, Menu, Palette, Shield, SlidersHorizontal, User, X, type LucideIcon } from "lucide-react";
 import { isValidHours } from "@/lib/dates";
 import { HOLIDAY_STATES, type AustralianState } from "@/lib/holidays";
 import type { TextScale, ThemePreference, UiTheme } from "@/lib/display";
 import { formatHours } from "@/lib/money";
+import { AccountProfilePanel, ChangePasswordPanel } from "@/components/AccountMenuPanel";
 import { buttonClass, Field, inputClass, TextBox } from "@/components/ui";
 
 const THEMES: { value: ThemePreference; label: string }[] = [
@@ -19,6 +20,7 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 const LOOKS: { value: UiTheme; label: string }[] = [
   { value: "default", label: "Default" },
   { value: "retro", label: "Retro" },
+  { value: "outback", label: "Outback" },
 ];
 
 const USUAL_DAYS = [
@@ -59,7 +61,6 @@ export function MenuDrawer({
   onUiTheme,
   onClose,
   onBackup,
-  onAccount,
   onDeleteAccount,
   rentalsEnabled,
   onRentals,
@@ -83,7 +84,6 @@ export function MenuDrawer({
   onUiTheme: (theme: UiTheme) => void;
   onClose: () => void;
   onBackup: () => void;
-  onAccount: () => void;
   onDeleteAccount: () => void;
   rentalsEnabled: boolean;
   onRentals: (enabled: boolean) => void;
@@ -137,7 +137,7 @@ export function MenuDrawer({
             <h2 id={titleId} className="text-lg font-bold tracking-wide">
               Menu
             </h2>
-            <p className="text-xs text-fog">On this device</p>
+            <p className="text-xs text-fog">Account, display, and records</p>
           </div>
           <button
             type="button"
@@ -149,6 +149,9 @@ export function MenuDrawer({
           </button>
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+          <MenuSection icon={User} title="Account">
+            <AccountProfilePanel />
+          </MenuSection>
           <MenuSection icon={Palette} title="Display">
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-fog">Look</p>
@@ -158,10 +161,10 @@ export function MenuDrawer({
               <p className="text-xs font-bold uppercase tracking-wider text-fog">Theme</p>
               <Segmented
                 options={THEMES}
-                value={uiTheme === "retro" ? "dark" : theme}
+                value={uiTheme === "default" ? theme : "dark"}
                 onChange={onTheme}
                 label="Theme"
-                disabled={uiTheme === "retro" ? ["light", "system"] : []}
+                disabled={uiTheme === "default" ? [] : ["light", "system"]}
               />
             </div>
             <div className="space-y-2">
@@ -171,7 +174,9 @@ export function MenuDrawer({
             <p className="text-xs leading-5 text-fog">
               {uiTheme === "retro"
                 ? "Look, theme, and text size stay on this device. Retro stays dark. Light and System wait until Default is back."
-                : "Look, theme, and text size apply across DeductaRoo on this device."}
+                : uiTheme === "outback"
+                  ? "Look, theme, and text size stay on this device. Outback Australia stays dark. Light and System wait until Default is back."
+                  : "Look, theme, and text size apply across DeductaRoo on this device."}
             </p>
           </MenuSection>
           <MenuSection icon={Clock} title="Standard day">
@@ -329,7 +334,7 @@ export function MenuDrawer({
               >
                 <span>
                   <span className="block text-sm font-semibold">Badges</span>
-                  <span className="mt-0.5 block text-xs text-fog">This year's core achievements and milestone pins</span>
+                  <span className="mt-0.5 block text-xs text-fog">This year&apos;s core achievements and milestone pins</span>
                 </span>
                 <span className="text-mint" aria-hidden>
                   ›
@@ -337,19 +342,9 @@ export function MenuDrawer({
               </button>
             ) : null}
           </MenuSection>
-          <button
-            type="button"
-            onClick={onAccount}
-            className="flex w-full items-center justify-between rounded-lg border border-line bg-ink/40 px-3 py-2.5 text-left transition hover:border-mint/40"
-          >
-            <span>
-              <span className="block text-sm font-semibold">Account</span>
-              <span className="mt-0.5 block text-xs text-fog">Change the password</span>
-            </span>
-            <span className="text-mint" aria-hidden>
-              ›
-            </span>
-          </button>
+          <MenuSection icon={Shield} title="Security">
+            <ChangePasswordPanel />
+          </MenuSection>
           <Link
             href="/changelog"
             onClick={(event) => {

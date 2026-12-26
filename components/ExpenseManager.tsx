@@ -2,13 +2,12 @@
 
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useSyncExternalStore } from "react";
-import { ChevronDown, CircleHelp, ImagePlus, Receipt } from "lucide-react";
+import { ChevronDown, ImagePlus, Receipt } from "lucide-react";
 import { assetTreatment, CATEGORY_HINTS, type FinancialYear } from "@/lib/ato-rules";
-import { carClaims, carCostLabel, formatKilometres, isCarCost, logbookCostClaims, summariseLogbook, vehicleName } from "@/lib/car";
+import { carClaims, logbookCostClaims, summariseLogbook } from "@/lib/car";
 import { defaultEntryDate, formatMonth, isRealIsoDate, isWithin } from "@/lib/dates";
 import { createId } from "@/lib/id";
 import { prepareReceipt, receiptKind, receiptLabel } from "@/lib/receiptImage";
-import { MileageHero } from "@/components/MileageHero";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
 import { ShieldPill } from "@/components/ShieldPill";
 import { auditReadiness, expenseNeedsReceipt } from "@/lib/achievements";
@@ -30,11 +29,9 @@ import {
   type ExpenseCategory,
   type PaymentMethod,
   type TaxAffair,
-  type TripPreset,
   type TripPurpose,
   type WfhMethod,
 } from "@/lib/types";
-import type { UiTheme } from "@/lib/display";
 import { buttonClass, cx, Field, inputClass, Modal, Panel, TextBox } from "@/components/ui";
 
 interface FormState {
@@ -146,17 +143,11 @@ export function ExpenseManager({
   wfhMethod,
   carMethod,
   logbook,
-  onCarMethod,
-  onLogbook,
-  onWfhMethod,
   expenses,
   assets,
   draftDate,
   editingId,
   achievementsEnabled,
-  uiTheme,
-  tripPresets,
-  onTripPresets,
   onSave,
   onDelete,
   onDismiss,
@@ -165,17 +156,11 @@ export function ExpenseManager({
   wfhMethod: WfhMethod;
   carMethod: CarMethod;
   logbook: CarLogbook | undefined;
-  onCarMethod: (method: CarMethod) => void;
-  onLogbook: (logbook: CarLogbook) => void;
-  onWfhMethod: (method: WfhMethod) => void;
   expenses: Expense[];
   assets: readonly DepreciatingAsset[];
   draftDate: string | null;
   editingId: string | null;
   achievementsEnabled: boolean;
-  uiTheme: UiTheme;
-  tripPresets: readonly TripPreset[];
-  onTripPresets: (presets: TripPreset[]) => void;
   onSave: (expense: Expense) => void;
   onDelete: (id: string) => void;
   onDismiss?: () => void;
@@ -187,7 +172,6 @@ export function ExpenseManager({
     const next = blankForm(year);
     return draftDate ? { ...next, date: draftDate } : next;
   });
-  const [carEdit, setCarEdit] = useState<Expense | null>(() => (editingExpense?.category === "car" ? editingExpense : null));
   const [error, setError] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -198,12 +182,6 @@ export function ExpenseManager({
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
-  const [logbookStart, setLogbookStart] = useState(logbook?.started ?? "");
-  const [logbookOpening, setLogbookOpening] = useState(logbook ? String(logbook.openingKilometres) : "");
-  const [logbookClosing, setLogbookClosing] = useState(logbook?.closingKilometres == null ? "" : String(logbook.closingKilometres));
-  const [logbookError, setLogbookError] = useState<string | null>(null);
-  const [carHelp, setCarHelp] = useState(false);
-  const [wfhHelp, setWfhHelp] = useState(false);
   const storedReceipt = useReceipt(form.removeReceipt ? null : form.receiptId);
   const receiptPreview = form.pendingImage ?? storedReceipt;
 
@@ -211,7 +189,6 @@ export function ExpenseManager({
     setSeenYear(year.id);
     setForm(blankForm(year));
     setEditorOpen(false);
-    setCarEdit(null);
     setError(null);
   }
 
@@ -261,8 +238,8 @@ export function ExpenseManager({
         workUsePercent: canShareWork(category) ? current.workUsePercent : "100",
         shareMode: canShareWork(category) ? current.shareMode : "all",
         taxAffair: category === "tax-affairs" ? current.taxAffair : "other",
-        kilometres: category === "car" ? current.kilometres : "",
-        vehicle: category === "car" ? current.vehicle : "",
+        kilometres: "",
+        vehicle: "",
         ...(category === "laundry" && current.category !== "laundry" && !current.laundryWork && !current.laundryMixed
           ? { laundryMode: "weekly" as const, laundryWeeks: current.laundryWeeks || "52" }
           : {}),
@@ -292,86 +269,47 @@ export function ExpenseManager({
       return;
     }
     const description = form.description.trim();
-    const runningCost = form.category === "car" && form.carRecord === "cost";
-    const carTrip = form.category === "car" && !runningCost;
+    if (form.category === "car") {
+      setError("Add car trips and running costs on Car.");
+      return;
+    }
     if (!description || description.length > 160) {
-      setError(carTrip ? "Add where you went and why." : "Add a short description.");
+      setError("Add a short description.");
       return;
     }
     let amount = Number(form.amount);
     let laundry: LaundryRecord | undefined;
-    let kilometres: number | null = null;
-    let times = 1;
-    if (carTrip) {
-      const entered = Number(form.kilometres);
-      if (!Number.isFinite(entered) || entered <= 0 || entered > 20_000) {
-        setError("Enter the work kilometres for this trip.");
+    if (form.category === "laundry") {
+      const work = parseLoadCount(form.laundryWork);
+      const mixed = parseLoadCount(form.laundryMixed);
+      if (work === null || mixed === null) {
+        setError("Enter laundry loads as a whole number, up to 99.");
         return;
       }
-      const hundredths = Math.round(entered * 100);
-      if (Math.abs(entered * 100 - hundredths) > 0.001) {
-        setError("Use kilometres to two decimal places, such as 18.5.");
-        return;
-      }
-      if (carMethod === "logbook") {
-        const count = Number(form.tripTimes || "1");
-        if (!Number.isInteger(count) || count < 1 || count > 99) {
-          setError("Times must be a whole number from 1 to 99.");
-          return;
-        }
-        if (form.tripFrom.trim().length > 80 || form.tripTo.trim().length > 80) {
-          setError("Keep the from and to short.");
-          return;
-        }
-        times = count;
-        kilometres = hundredths / 100;
-        amount = 0;
-      } else {
-        const tripCents = Math.round((hundredths * year.carCentsPerKm) / 100);
-        if (tripCents <= 0) {
-          setError("That distance is too short to make a claim.");
-          return;
-        }
-        kilometres = hundredths / 100;
-        amount = tripCents / 100;
-      }
-    } else {
-      if (form.category === "laundry") {
-        const work = parseLoadCount(form.laundryWork);
-        const mixed = parseLoadCount(form.laundryMixed);
-        if (work === null || mixed === null) {
-          setError("Enter laundry loads as a whole number, up to 99.");
-          return;
-        }
-        if (work + mixed > 0) {
-          if (form.laundryMode === "weekly") {
-            const weeks = parseWeekCount(form.laundryWeeks);
-            if (weeks === null) {
-              setError("Enter the weeks as a whole number from 1 to 53.");
-              return;
-            }
-            laundry = { workLoads: work, mixedLoads: mixed, weeks };
-          } else {
-            laundry = { workLoads: work, mixedLoads: mixed };
+      if (work + mixed > 0) {
+        if (form.laundryMode === "weekly") {
+          const weeks = parseWeekCount(form.laundryWeeks);
+          if (weeks === null) {
+            setError("Enter the weeks as a whole number from 1 to 53.");
+            return;
           }
-          amount = laundryAmount(laundry);
+          laundry = { workLoads: work, mixedLoads: mixed, weeks };
+        } else {
+          laundry = { workLoads: work, mixedLoads: mixed };
         }
+        amount = laundryAmount(laundry);
       }
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
-        setError("Enter an amount greater than zero.");
-        return;
-      }
-      const cents = Math.round(amount * 100);
-      if (Math.abs(amount * 100 - cents) > 0.001) {
-        setError("Use dollars and cents, such as 24.50.");
-        return;
-      }
-      amount = cents / 100;
     }
-    if (form.vehicle.trim().length > 80) {
-      setError("Keep the vehicle name short.");
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+      setError("Enter an amount greater than zero.");
       return;
     }
+    const cents = Math.round(amount * 100);
+    if (Math.abs(amount * 100 - cents) > 0.001) {
+      setError("Use dollars and cents, such as 24.50.");
+      return;
+    }
+    amount = cents / 100;
     let workUsePercent = 100;
     let workAmount: number | undefined;
     if (canShareWork(form.category) && form.shareMode === "percent") {
@@ -416,7 +354,7 @@ export function ExpenseManager({
       amount,
       category: form.category,
       description,
-      merchant: carTrip ? "" : form.merchant.trim(),
+      merchant: form.merchant.trim(),
       paymentMethod: form.paymentMethod,
       notes: form.notes.trim(),
       dgrConfirmed: form.category === "donations" ? form.dgrConfirmed : false,
@@ -424,18 +362,8 @@ export function ExpenseManager({
       workUsePercent,
       ...(workAmount !== undefined ? { workAmount } : {}),
       ...(form.category === "tax-affairs" && form.taxAffair === "litigation" ? { taxAffair: "litigation" as const } : {}),
-      kilometres,
-      vehicle: carTrip ? form.vehicle.trim() : "",
-      ...(carMethod === "logbook" && carTrip
-        ? {
-            carRecord: "trip" as const,
-            ...(form.tripFrom.trim() ? { tripFrom: form.tripFrom.trim() } : {}),
-            ...(form.tripTo.trim() ? { tripTo: form.tripTo.trim() } : {}),
-            tripPurpose: form.tripPurpose,
-            ...(times > 1 ? { tripTimes: times } : {}),
-          }
-        : {}),
-      ...(runningCost ? { carRecord: "cost" as const, carCost: form.carCost } : {}),
+      kilometres: null,
+      vehicle: "",
       ...(laundry ? { laundry } : {}),
       receiptId,
     });
@@ -457,12 +385,6 @@ export function ExpenseManager({
   }
 
   function openExpense(expense: Expense) {
-    if (expense.category === "car") {
-      setCarEdit(expense);
-      setEditorOpen(false);
-      setError(null);
-      return;
-    }
     setForm(fromExpense(expense));
     setError(null);
     setConfirmDelete(false);
@@ -477,9 +399,10 @@ export function ExpenseManager({
     onDismiss?.();
   }
 
-  const visible = expenses
+  const listed = expenses.filter((expense) => expense.category !== "car");
+  const visible = listed
     .filter((expense) => {
-      const haystack = `${expense.description} ${expense.merchant} ${expense.notes} ${expense.vehicle ?? ""} ${expense.tripFrom ?? ""} ${expense.tripTo ?? ""} ${categoryById(expense.category).label}`.toLowerCase();
+      const haystack = `${expense.description} ${expense.merchant} ${expense.notes} ${categoryById(expense.category).label}`.toLowerCase();
       return haystack.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
@@ -492,37 +415,6 @@ export function ExpenseManager({
     assets,
     asOf: today,
   });
-  const logbookSummary = carMethod === "logbook" ? summariseLogbook(expenses, logbook, today) : null;
-
-  function commitLogbook(next: { start?: string; opening?: string; closing?: string } = {}) {
-    const start = (next.start ?? logbookStart).trim();
-    const openText = (next.opening ?? logbookOpening).trim();
-    const closeText = (next.closing ?? logbookClosing).trim();
-    if (!start && !openText && !closeText) {
-      setLogbookError(null);
-      return;
-    }
-    if (!isRealIsoDate(start) || !isWithin(start, year.start, year.end)) {
-      setLogbookError(`Choose a start date inside the ${year.label} income year.`);
-      return;
-    }
-    const opening = Number(openText);
-    if (!openText || !Number.isInteger(opening) || opening < 0 || opening > 2_000_000) {
-      setLogbookError("Enter the opening odometer as a whole number.");
-      return;
-    }
-    let closingKilometres: number | null = null;
-    if (closeText) {
-      const closing = Number(closeText);
-      if (!Number.isInteger(closing) || closing <= opening || closing > 2_000_000) {
-        setLogbookError("The closing odometer must be higher than the opening reading.");
-        return;
-      }
-      closingKilometres = closing;
-    }
-    setLogbookError(null);
-    onLogbook({ started: start, openingKilometres: opening, closingKilometres });
-  }
   const searching = query.trim().length > 0;
   const months = new Map<string, Expense[]>();
   for (const expense of visible) {
@@ -555,7 +447,7 @@ export function ExpenseManager({
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Receipts and expenses</h2>
               <p className="mt-1 text-sm leading-6 text-fog">
-                Card payments and cash expenses for {year.label}. Work kilometres are added on Car kilometres. A tool over $300 stays out of this total. Add it under Assets for the yearly decline in value.
+                Card payments and cash expenses for {year.label}. Work kilometres are on Car. A tool over $300 stays out of this total. Add it under Assets for the yearly decline in value.
               </p>
               {achievementsEnabled ? (
                 <p className="mt-2 text-sm text-fog">
@@ -568,136 +460,8 @@ export function ExpenseManager({
             Add expense
           </button>
         </div>
-        <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm font-semibold">Working from home</p>
-              <button type="button" className="focus-ring rounded-full p-1 text-fog hover:text-paper" aria-label="How the working from home methods work" onClick={() => setWfhHelp(true)}>
-                <CircleHelp size={16} />
-              </button>
-            </div>
-            <p className="mt-1 max-w-xl text-xs leading-5 text-fog">
-              {wfhMethod === "actual"
-                ? "Hours stay as a record. Claim the work share of energy, phone, internet, and stationery instead of 70 cents an hour."
-                : "Hours on the calendar use the 70 cent rate. Energy, phone, internet, and stationery stay out of the claim."}
-            </p>
-          </div>
-          <div className="grid w-full grid-cols-2 gap-1 rounded-lg border border-line bg-ink p-1 sm:w-72 sm:shrink-0" role="group" aria-label="Working from home method">
-            {(
-              [
-                ["fixed", "Fixed rate"],
-                ["actual", "Actual costs"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={wfhMethod === value}
-                className={wfhMethod === value ? "focus-ring w-full rounded-md bg-mint px-3 py-2 text-center text-sm font-semibold text-ink" : "focus-ring w-full rounded-md px-3 py-2 text-center text-sm font-semibold text-fog"}
-                onClick={() => onWfhMethod(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm font-semibold">Car</p>
-              <button type="button" className="focus-ring rounded-full p-1 text-fog hover:text-paper" aria-label="How the car methods work" onClick={() => setCarHelp(true)}>
-                <CircleHelp size={16} />
-              </button>
-            </div>
-            <p className="mt-1 max-w-xl text-xs leading-5 text-fog">
-              {carMethod === "logbook"
-                ? "Record each work trip, then the fuel and other running costs. The claim is the work-use percentage, after 12 continuous weeks and a closing odometer."
-                : `Work kilometres use ${formatCents(year.carCentsPerKm)} a kilometre, up to 5,000 km for each car. The rate already covers fuel, registration, insurance, servicing, and decline in value.`}
-            </p>
-          </div>
-          <div className="grid w-full grid-cols-2 gap-1 rounded-lg border border-line bg-ink p-1 sm:w-72 sm:shrink-0" role="group" aria-label="Car method">
-            {(
-              [
-                ["cents", "Cents per km"],
-                ["logbook", "Logbook"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={carMethod === value}
-                className={carMethod === value ? "focus-ring w-full rounded-md bg-mint px-3 py-2 text-center text-sm font-semibold text-ink" : "focus-ring w-full rounded-md px-3 py-2 text-center text-sm font-semibold text-fog"}
-                onClick={() => onCarMethod(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {carMethod === "logbook" ? (
-          <div className="mt-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Logbook started">
-                <input
-                  className={inputClass}
-                  type="date"
-                  min={year.start}
-                  max={year.end}
-                  value={logbookStart}
-                  onChange={(event) => setLogbookStart(event.target.value)}
-                  onBlur={() => commitLogbook()}
-                />
-              </Field>
-              <Field label="Opening odometer">
-                <TextBox
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={logbookOpening}
-                  onChange={(event) => setLogbookOpening(event.target.value)}
-                  onBlur={() => commitLogbook()}
-                  onClear={() => {
-                    setLogbookOpening("");
-                    commitLogbook({ opening: "" });
-                  }}
-                />
-              </Field>
-              <Field label="Closing odometer" hint="After 12 weeks.">
-                <TextBox
-                  inputMode="numeric"
-                  placeholder="Later"
-                  value={logbookClosing}
-                  onChange={(event) => setLogbookClosing(event.target.value)}
-                  onBlur={() => commitLogbook()}
-                  onClear={() => {
-                    setLogbookClosing("");
-                    commitLogbook({ closing: "" });
-                  }}
-                />
-              </Field>
-            </div>
-            {logbookError ? <p className="mt-2 text-sm text-rose">{logbookError}</p> : null}
-            {logbookSummary ? <p className="mt-2 text-sm text-fog">{logbookSummary.note}</p> : null}
-          </div>
-        ) : null}
         {savedNote ? <p className="mt-3 text-sm text-mint">{savedNote}</p> : null}
       </Panel>
-      <MileageHero
-        year={year}
-        expenses={expenses}
-        carMethod={carMethod}
-        logbook={logbook}
-        achievementsEnabled={achievementsEnabled}
-        uiTheme={uiTheme}
-        presets={tripPresets}
-        onPresets={onTripPresets}
-        onSave={onSave}
-        onDelete={onDelete}
-        editing={carEdit}
-        onEditingDone={() => {
-          setCarEdit(null);
-          onDismiss?.();
-        }}
-      />
       {editorOpen ? (
       <Modal wide title={editorTitle} onClose={closeEditor}>
         <form onSubmit={save} autoComplete="off">
@@ -933,7 +697,7 @@ export function ExpenseManager({
       ) : null}
 
       <div className="space-y-3">
-        {expenses.length > 0 ? (
+        {listed.length > 0 ? (
           <TextBox
             placeholder="Search"
             value={query}
@@ -946,7 +710,7 @@ export function ExpenseManager({
         {visible.length === 0 ? (
           <Panel>
             <p className="text-sm text-fog">
-              {expenses.length === 0 ? "No expenses yet." : "Nothing matches that search."}
+              {listed.length === 0 ? "No expenses yet." : "Nothing matches that search."}
             </p>
           </Panel>
         ) : (
@@ -972,7 +736,6 @@ export function ExpenseManager({
                 {open ? (
                   <ul className="border-t border-line">
                     {items.map((expense) => {
-                      const claimCents = tripClaims.get(expense.id) ?? 0;
                       return (
                         <li key={expense.id} className="border-b border-line last:border-b-0">
                           <button type="button" className="w-full px-4 py-2.5 text-left" onClick={() => openExpense(expense)}>
@@ -983,9 +746,7 @@ export function ExpenseManager({
                               ) : null}
                             </span>
                             <p className="mt-0.5 text-xs text-fog">
-                              {expense.category === "car"
-                                ? carLine(expense, claimCents, carMethod)
-                                : `${expense.date.split("-").reverse().join("/")} · ${formatCents(toCents(expense.amount))} · ${categoryById(expense.category).label}${expense.laundry ? ` · ${laundryBasis(expense.laundry)}` : ""}${expense.category === "tax-affairs" && expense.taxAffair === "litigation" ? " · Litigation" : ""}${expense.merchant ? ` · ${expense.merchant}` : ""}${expense.laundry ? "" : ` · ${expenseStatus(expense, claimCents)}`}`}
+                              {`${expense.date.split("-").reverse().join("/")} · ${formatCents(toCents(expense.amount))} · ${categoryById(expense.category).label}${expense.laundry ? ` · ${laundryBasis(expense.laundry)}` : ""}${expense.category === "tax-affairs" && expense.taxAffair === "litigation" ? " · Litigation" : ""}${expense.merchant ? ` · ${expense.merchant}` : ""}${expense.laundry ? "" : ` · ${expenseStatus(expense)}`}`}
                             </p>
                           </button>
                         </li>
@@ -999,65 +760,6 @@ export function ExpenseManager({
         )}
       </div>
       {viewing ? <ReceiptPreview src={viewing.src} title={viewing.title} onClose={() => setViewing(null)} /> : null}
-      {wfhHelp ? (
-        <Modal title="Working from home" onClose={() => setWfhHelp(false)}>
-          <div className="space-y-4 text-sm leading-6">
-            <p className="text-fog">Use one method for the income year. Do not claim 70 cents an hour and the same power, phone, internet, or stationery bills.</p>
-            <div>
-              <p className="font-semibold">Fixed rate</p>
-              <p className="mt-1 text-fog">
-                Log the hours you actually worked from home. DeductaRoo multiplies those hours by {formatCents(year.wfhCentsPerHour)}, then drops the cents. Ten hours is $7.
-              </p>
-              <p className="mt-2 text-fog">
-                That rate already covers electricity and gas, phone, internet, and stationery. Keep at least one of those bills, and leave the bills out of Expenses. A desk, computer, or other asset is still claimed on its own, under Assets.
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold">Actual costs</p>
-              <p className="mt-1 text-fog">
-                The hours on the calendar only show that you worked from home. They do not become dollars. Add each bill under Electricity and gas, Phone, Internet, or Stationery, and set the work share.
-              </p>
-              <p className="mt-2 text-fog">
-                Example: a $420 power bill that was 15% for work becomes $63. Phone, internet, and stationery use the same step. A few weeks of your work calls and data is a common way to choose the phone and internet percentage. Keep each bill.
-              </p>
-            </div>
-            <p className="text-fog">Rent, mortgage interest, and council rates on your own home stay out of both methods.</p>
-            <a className="inline-flex text-sm font-semibold text-mint" href="/faq#working-from-home">
-              Read more in Help
-            </a>
-          </div>
-        </Modal>
-      ) : null}
-      {carHelp ? (
-        <Modal title="Car methods" onClose={() => setCarHelp(false)}>
-          <div className="space-y-4 text-sm leading-6">
-            <div>
-              <p className="font-semibold">Cents per kilometre</p>
-              <p className="mt-1 text-fog">
-                Enter the work kilometres. DeductaRoo multiplies them by this year’s rate, {formatCents(year.carCentsPerKm)} a kilometre, and stops at 5,000 km for each car. That rate already covers fuel, registration, insurance, servicing, and the car’s decline in value. Do not add those receipts.
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold">Logbook</p>
-              <p className="mt-1 text-fog">
-                Keep a log for 12 continuous weeks. Record the odometer at the start, each work trip, and the odometer at the end. Work use is the work kilometres divided by all the kilometres in those weeks.
-              </p>
-              <p className="mt-2 text-fog">
-                Example: the odometer goes from 10,000 to 11,000. That is 1,000 km. The work trips add up to 600 km. Work use is 60%.
-              </p>
-              <p className="mt-2 text-fog">
-                Then add the year’s car bills, such as fuel, registration, insurance, and servicing. The claim is 60% of those bills. A $200 fuel receipt becomes $120. The trips themselves do not add dollars.
-              </p>
-              <p className="mt-2 text-fog">
-                Mark the car under Assets and decline in value uses the same 60%. The claim stays out until the 12 weeks and the closing odometer are both filled in.
-              </p>
-            </div>
-            <a className="inline-flex text-sm font-semibold text-mint" href="/faq#car-kilometres">
-              Read more in Help
-            </a>
-          </div>
-        </Modal>
-      ) : null}
     </div>
   );
 }
@@ -1074,21 +776,8 @@ function ReceiptBody({ src, compact = false }: { src: string; compact?: boolean 
   return <span className="inline-flex rounded-lg border border-line px-3 py-2 text-sm font-semibold text-amber-700 dark:text-amber-300">{label}</span>;
 }
 
-function carLine(expense: Expense, claimCents: number, method: CarMethod): string {
-  const date = expense.date.split("-").reverse().join("/");
-  if (isCarCost(expense)) {
-    const status = method === "logbook" ? (claimCents > 0 ? formatCents(claimCents) : "Waiting on the logbook") : "In the rate";
-    return `${date} · ${formatCents(toCents(expense.amount))} · ${carCostLabel(expense.carCost)} · ${status}`;
-  }
-  const times = expense.tripTimes && expense.tripTimes > 1 ? ` · ${expense.tripTimes} times` : "";
-  const route = expense.tripFrom && expense.tripTo ? `${expense.tripFrom} to ${expense.tripTo} · ` : "";
-  if (method === "logbook") return `${date} · ${route}${formatKilometres(expense.kilometres ?? 0)} km${times} · Logbook trip`;
-  return `${date} · ${formatKilometres(expense.kilometres ?? 0)} km · ${vehicleName(expense.vehicle)} · ${claimCents <= 0 ? "Over 5,000 km" : formatCents(claimCents)}`;
-}
-
-function expenseStatus(expense: Expense, claimCents: number): string {
+function expenseStatus(expense: Expense): string {
   if (expense.category === "unsure") return "Not in the total";
-  if (expense.category === "car") return claimCents <= 0 ? "Over 5,000 km" : formatCents(claimCents);
   const treatment = assetTreatment(expense);
   if (treatment === "depreciating") return "Not in the total";
   if (treatment === "immediate") return expense.workUsePercent === 100 ? "Immediate" : `Immediate · ${expense.workUsePercent}%`;

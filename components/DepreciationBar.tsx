@@ -2,6 +2,7 @@
 
 import { assetYearClaim, depreciationSchedule } from "@/lib/depreciation";
 import { formatCents } from "@/lib/money";
+import type { UiTheme } from "@/lib/display";
 import type { DepreciatingAsset } from "@/lib/types";
 import { cx } from "@/components/ui";
 
@@ -24,11 +25,13 @@ export function DepreciationBar({
   yearStart,
   car,
   achievementsEnabled,
+  uiTheme = "default",
 }: {
   asset: DepreciatingAsset;
   yearStart: string;
   car?: { applies: boolean; share: number | null };
   achievementsEnabled: boolean;
+  uiTheme?: UiTheme;
 }) {
   const schedule = depreciationSchedule(asset);
   if (schedule.length === 0) return null;
@@ -81,7 +84,17 @@ export function DepreciationBar({
               aria-label={`${state}, ${row.label}, ${claim}`}
               className={cx(
                 "min-w-0 rounded-lg border px-1.5 py-1.5 sm:flex-1",
-                state === "This year" ? "border-mint bg-mint/15" : state === "Past" ? "border-line bg-paper/5" : "border-sky/40 bg-sky/10",
+                uiTheme === "outback" && achievementsEnabled
+                  ? state === "This year"
+                    ? "dr-dep-now"
+                    : state === "Past"
+                      ? "dr-dep-past"
+                      : "dr-dep-later"
+                  : state === "This year"
+                    ? "border-mint bg-mint/15"
+                    : state === "Past"
+                      ? "border-line bg-paper/5"
+                      : "border-sky/40 bg-sky/10",
               )}
             >
               <p className="text-[10px] font-semibold uppercase tracking-wide text-fog">{state}</p>

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "DeductaRoo — Australian Tax Deduction Log",
     short_name: "DeductaRoo",
     description: "Private Australian tax deduction log for receipts, working-from-home hours, kilometres, and assets.",
-    start_url: "/",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     background_color: "#0A0F1E",

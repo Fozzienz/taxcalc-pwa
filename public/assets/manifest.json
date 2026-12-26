@@ -2,7 +2,8 @@
   "brand": "DeductaRoo",
   "themes": [
     "default",
-    "retro"
+    "retro",
+    "outback"
   ],
   "assetPathPattern": "/assets/{theme}/{file}",
   "coreAssets": {
@@ -11,7 +12,8 @@
     "logoMark": "logo-mark.svg",
     "logoAltRetro": "logo-synthwave.svg",
     "mascot": "mascot.svg",
-    "car": "car.svg"
+    "car": "car.svg",
+    "road": "road.jpg"
   },
   "achievements": [
     {

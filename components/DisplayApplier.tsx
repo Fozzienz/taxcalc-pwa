@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { prefersDark, TEXT_SCALE_PX, type TextScale, type ThemePreference, type UiTheme } from "@/lib/display";
+import { lookStaysDark, prefersDark, TEXT_SCALE_PX, type TextScale, type ThemePreference, type UiTheme } from "@/lib/display";
 
 export function DisplayApplier({
   theme,
@@ -15,14 +15,13 @@ export function DisplayApplier({
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      const retro = uiTheme === "retro";
       const dark = prefersDark(theme, uiTheme);
       document.documentElement.classList.toggle("dark", dark);
       document.documentElement.style.colorScheme = dark ? "dark" : "light";
       document.documentElement.style.fontSize = TEXT_SCALE_PX[textScale];
-      if (retro) document.documentElement.setAttribute("data-theme", "retro");
+      if (lookStaysDark(uiTheme)) document.documentElement.setAttribute("data-theme", uiTheme);
       else document.documentElement.removeAttribute("data-theme");
-      const themeColor = retro ? "#090718" : dark ? "#070c18" : "#f8fafc";
+      const themeColor = uiTheme === "retro" ? "#090718" : uiTheme === "outback" ? "#120e0b" : dark ? "#070c18" : "#f8fafc";
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
     };
     apply();

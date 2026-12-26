@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { Building2, CalendarDays, Laptop, LayoutDashboard, Receipt } from "lucide-react";
+import { Building2, CalendarDays, Car, Laptop, LayoutDashboard, Receipt } from "lucide-react";
 
-export type SectionId = "dashboard" | "calendar" | "expenses" | "assets" | "rentals";
+export type SectionId = "dashboard" | "calendar" | "expenses" | "car" | "assets" | "rentals";
 
 export const SECTIONS: Record<
   SectionId,
@@ -27,6 +27,13 @@ export const SECTIONS: Record<
     active: "border-amber-700/50 bg-amber-500/10 text-amber-700 shadow-[0_0_18px_rgba(217,119,6,0.4)] dark:border-amber-300/70 dark:text-amber-300 dark:shadow-[0_0_18px_rgba(252,211,77,0.55)]",
     idle: "border-transparent text-fog shadow-[0_0_12px_rgba(217,119,6,0.12)] hover:border-amber-400/30 hover:text-paper",
     iconClass: "text-amber-700 dark:text-amber-300",
+  },
+  car: {
+    label: "Car",
+    icon: Car,
+    active: "border-cyan-700/50 bg-cyan-500/10 text-cyan-700 shadow-[0_0_18px_rgba(8,145,178,0.4)] dark:border-cyan-300/70 dark:text-cyan-300 dark:shadow-[0_0_18px_rgba(103,232,249,0.55)]",
+    idle: "border-transparent text-fog shadow-[0_0_12px_rgba(8,145,178,0.12)] hover:border-cyan-400/30 hover:text-paper",
+    iconClass: "text-cyan-700 dark:text-cyan-300",
   },
   assets: {
     label: "Assets",

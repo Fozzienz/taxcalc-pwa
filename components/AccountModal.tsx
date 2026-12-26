@@ -9,9 +9,11 @@ import {
   sendPasswordReset,
   signInAccount,
   signOutAccount,
+  saveAccountName,
   signUpAccount,
   unlockAccount,
 } from "@/lib/account";
+import { accountNameFromMetadata } from "@/lib/accountName";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
 import { clearPasswordRecovery, getVaultKey, passwordRecoveryPending, subscribeVault } from "@/lib/vaultSession";
 import { buttonClass, Field, Modal, PasswordBox, TextBox } from "@/components/ui";
@@ -36,6 +38,9 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [nextPassword, setNextPassword] = useState("");
   const [confirmNext, setConfirmNext] = useState("");
+  const [accountName, setAccountName] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
 
   useEffect(() => {
     setUnlocked(getVaultKey() !== null);
@@ -48,8 +53,14 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (!supabase) return;
-    void supabase.auth.getSession().then(({ data }) => setSessionEmail(data.session?.user.email ?? null));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setSessionEmail(session?.user.email ?? null));
+    void supabase.auth.getSession().then(({ data }) => {
+      setSessionEmail(data.session?.user.email ?? null);
+      setAccountName(accountNameFromMetadata(data.session?.user.user_metadata));
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSessionEmail(session?.user.email ?? null);
+      setAccountName(accountNameFromMetadata(session?.user.user_metadata));
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -165,6 +176,22 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function saveName() {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const saved = await saveAccountName(nameDraft);
+      setAccountName(saved);
+      setEditingName(false);
+      setNotice("Name saved.");
+    } catch (caught) {
+      setError(accountError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!supabaseConfigured) {
     return (
       <Modal title="Account" onClose={onClose}>
@@ -259,7 +286,50 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         <p className="text-sm leading-6 text-fog">
           Signed in as {sessionEmail}. Changes are encrypted on this device and stored with this account. Signing in on another device opens the same records.
         </p>
-        {changing ? (
+        {editingName ? (
+          <form
+            className="mt-4 grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveName();
+            }}
+          >
+            <Field label="Name">
+              <TextBox autoComplete="name" value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} />
+            </Field>
+            <button type="submit" className={buttonClass.primary} disabled={busy}>
+              {busy ? "Saving" : "Save name"}
+            </button>
+            <button
+              type="button"
+              className={buttonClass.ghost}
+              onClick={() => {
+                setEditingName(false);
+                setError(null);
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <div className="mt-4">
+            <p className="text-sm text-fog">{accountName ? `Name: ${accountName}` : "No name saved yet."}</p>
+            <button
+              type="button"
+              className={`${buttonClass.ghost} mt-3`}
+              onClick={() => {
+                setNameDraft(accountName);
+                setEditingName(true);
+                setChanging(false);
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              {accountName ? "Change name" : "Add name"}
+            </button>
+          </div>
+        )}
+        {editingName ? null : changing ? (
           <form
             className="mt-4 grid gap-3"
             onSubmit={(event) => {
@@ -297,6 +367,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
             className={`${buttonClass.ghost} mt-4`}
             onClick={() => {
               setChanging(true);
+              setEditingName(false);
               setError(null);
               setNotice(null);
             }}

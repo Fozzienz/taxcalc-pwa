@@ -70,7 +70,7 @@ export interface BackupFile {
   exportedAt?: string;
   note?: string;
   activeYear: YearId;
-  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState; gamificationEnabled: boolean; tripPresets?: TripPreset[] };
+  settings: { defaultWfhHours: number; rentalProperties: boolean; workDays: number[]; holidayState?: AustralianState; gamificationEnabled: boolean; tripPresets?: TripPreset[]; rentalsPromptSeen: boolean };
   properties: RentalProperty[];
   assets: BackupAsset[];
   years: Record<YearId, BackupYear>;
@@ -138,7 +138,7 @@ export function createEmptyState(today = new Date()): AppState {
   return {
     version: 1,
     activeYear: financialYearIdFor(today),
-    settings: { defaultWfhHours: DEFAULT_WFH_HOURS, rentalProperties: false, workDays: [...DEFAULT_WORK_DAYS], gamificationEnabled: true },
+    settings: { defaultWfhHours: DEFAULT_WFH_HOURS, rentalProperties: false, workDays: [...DEFAULT_WORK_DAYS], gamificationEnabled: true, rentalsPromptSeen: false },
     properties: [],
     assets: [],
     years,
@@ -172,6 +172,7 @@ export function stateToBackup(state: AppState, exportedAt?: string): BackupFile 
       workDays: normalWorkDays(state.settings.workDays) ?? [...DEFAULT_WORK_DAYS],
       holidayState: isAustralianState(state.settings.holidayState) ? state.settings.holidayState : "QLD",
       gamificationEnabled: state.settings.gamificationEnabled !== false,
+      rentalsPromptSeen: state.settings.rentalsPromptSeen !== false,
       ...(state.settings.tripPresets && state.settings.tripPresets.length > 0 ? { tripPresets: state.settings.tripPresets.map((preset) => ({ ...preset })) } : {}),
     },
     properties: [...(state.properties ?? [])].sort((a, b) => a.address.localeCompare(b.address) || a.id.localeCompare(b.id)),
@@ -230,6 +231,7 @@ export function backupToState(file: BackupFile): AppState {
       workDays: [...file.settings.workDays],
       holidayState: isAustralianState(file.settings.holidayState) ? file.settings.holidayState : "QLD",
       gamificationEnabled: file.settings.gamificationEnabled !== false,
+      rentalsPromptSeen: file.settings.rentalsPromptSeen !== false,
       ...(file.settings.tripPresets && file.settings.tripPresets.length > 0 ? { tripPresets: file.settings.tripPresets.map((preset) => ({ ...preset })) } : {}),
     },
     properties: file.properties.map((property) => ({ ...property })),
@@ -297,6 +299,7 @@ export function mergeBackups(current: BackupFile, incoming: BackupFile): BackupF
       workDays: [...incoming.settings.workDays],
       holidayState: isAustralianState(incoming.settings.holidayState) ? incoming.settings.holidayState : isAustralianState(current.settings.holidayState) ? current.settings.holidayState : "QLD",
       gamificationEnabled: incoming.settings.gamificationEnabled !== false,
+      rentalsPromptSeen: incoming.settings.rentalsPromptSeen !== false,
       ...((incoming.settings.tripPresets ?? current.settings.tripPresets)?.length
         ? { tripPresets: (incoming.settings.tripPresets ?? current.settings.tripPresets ?? []).map((preset) => ({ ...preset })) }
         : {}),
@@ -893,6 +896,11 @@ export function validateBackup(value: unknown): ValidationResult {
     if (typeof value.settings.gamificationEnabled !== "boolean") push(errors, "The achievements switch must be on or off.");
     else gamificationEnabled = value.settings.gamificationEnabled;
   }
+  let rentalsPromptSeen = true;
+  if (isRecord(value.settings) && value.settings.rentalsPromptSeen !== undefined) {
+    if (typeof value.settings.rentalsPromptSeen !== "boolean") push(errors, "The rentals question must be answered or waiting.");
+    else rentalsPromptSeen = value.settings.rentalsPromptSeen;
+  }
   const tripPresets = validateTripPresets(isRecord(value.settings) ? value.settings.tripPresets : undefined, errors);
 
   const properties = validateProperties(value.properties, errors);
@@ -957,7 +965,7 @@ export function validateBackup(value: unknown): ValidationResult {
       version: 1,
       ...(typeof value.exportedAt === "string" ? { exportedAt: value.exportedAt } : {}),
       activeYear,
-      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, gamificationEnabled, ...(tripPresets.length > 0 ? { tripPresets } : {}) },
+      settings: { defaultWfhHours, rentalProperties, workDays, holidayState, gamificationEnabled, rentalsPromptSeen, ...(tripPresets.length > 0 ? { tripPresets } : {}) },
       properties,
       assets,
       years,

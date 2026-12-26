@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { DISCLAIMER } from "@/lib/ato-rules";
 import {
@@ -36,8 +37,9 @@ function readFailedLink(): { error?: string; notice?: string } | null {
   return { notice: "That link was opened in a different browser from the one that asked for it. If you were confirming your email, sign in now. If you were resetting your password, ask for a new link here." };
 }
 
-export function AuthScreen() {
-  const [mode, setMode] = useState<Mode>("signin");
+export function AuthScreen({ startMode = "signin" }: { startMode?: Mode }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>(startMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -76,6 +78,12 @@ export function AuthScreen() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setSessionEmail(session?.user.email ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!unlocked || recoveryKey) return;
+    const path = window.location.pathname;
+    if (path === "/login" || path === "/signup") router.replace("/app");
+  }, [unlocked, recoveryKey, router]);
 
   useEffect(() => {
     if (!sessionEmail || unlocked) return;
@@ -420,6 +428,8 @@ export function AuthScreen() {
       <img src="/assets/default/logo.svg" alt="DeductaRoo" width={220} height={173} className="theme-logo-default h-28 w-auto" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/assets/retro/logo.svg" alt="DeductaRoo" width={220} height={164} className="theme-logo-retro h-28 w-auto" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/assets/outback/logo.svg" alt="DeductaRoo" width={220} height={164} className="theme-logo-outback h-28 w-auto" />
       <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-fog">Australian Tax Deduction Log</p>
       <div className="mt-6 w-full max-w-md">
         <Panel>{body}</Panel>

@@ -67,7 +67,14 @@ export function TextBox({
         type={type}
         value={value}
         onChange={onChange}
-        className={cx(inputClass, type === "number" && "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", show && "pr-10", className)}
+        className={cx(
+          props.readOnly
+            ? "min-h-11 w-full cursor-default rounded-xl border border-line bg-panel/50 px-3 text-fog outline-none"
+            : inputClass,
+          type === "number" && "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+          show && "pr-10",
+          className,
+        )}
       />
       {show ? (
         <ClearControl

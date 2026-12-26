@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import type { FinancialYear } from "@/lib/ato-rules";
 import { expenseFromTripPreset, logbookProgress, mileageForCar, MILEAGE_MARKS, nextCheckpoint } from "@/lib/achievements";
 import { CAR_KM_CAP, formatKilometres, vehicleName } from "@/lib/car";
@@ -102,6 +102,7 @@ export function MileageHero({
   }
 
   const retro = uiTheme === "retro";
+  const outback = uiTheme === "outback" && achievementsEnabled;
   const checkpoint = nextCheckpoint(mileage.kilometres);
   const kilometresShown = book ? book.workKilometres : mileage.kilometres;
   const dollarsShown = book ? book.dollars : mileage.dollars;
@@ -144,66 +145,70 @@ export function MileageHero({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-fog">Kilometres</p>
-          <p className="mt-1 font-mono text-3xl font-semibold tracking-tight">{formatKilometres(kilometresShown)}</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tracking-tight sm:text-3xl">{formatKilometres(kilometresShown)}</p>
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-fog">{carMethod === "logbook" ? "Logbook claim" : "Claim"}</p>
-          <p className="mt-1 font-mono text-3xl font-semibold tracking-tight">{formatWholeDollars(dollarsShown)}</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tracking-tight sm:text-3xl">{formatWholeDollars(dollarsShown)}</p>
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-fog">{carMethod === "logbook" ? "Logbook" : "Rate"}</p>
-          <p className="mt-1 text-sm leading-6 text-fog">
+          <p className="mt-1 text-xs leading-5 text-fog sm:text-sm sm:leading-6">
             {book ? book.note || `${book.weeks} of 12 weeks` : `${formatCents(year.carCentsPerKm)} a kilometre`}
           </p>
         </div>
       </div>
 
       {achievementsEnabled && carMethod !== "logbook" ? (
-        <div className="dr-road mt-6 rounded-2xl border border-line bg-ink px-3 pb-3">
-          <p className="dr-checkpoint relative mx-auto -mt-3 w-fit max-w-full rounded-full border border-mint/60 bg-panel px-3 py-1 text-center text-[10px] font-semibold uppercase leading-4 tracking-wide text-mint sm:text-xs">
-            {checkpoint
-              ? `Next checkpoint: ${formatKilometres(checkpoint.mark)} km · ${formatKilometres(checkpoint.remaining)} km to go`
-              : `All checkpoints passed · ${formatKilometres(CAR_KM_CAP)} km cap`}
-          </p>
-          <div className="relative mt-2 h-16 sm:h-20">
-            <div className="dr-track absolute inset-x-0 bottom-3 h-1.5 overflow-hidden rounded-full bg-line">
-              <div className="dr-bar h-full rounded-full bg-mint" style={{ width: `${mileage.capPercent}%` }} />
-            </div>
-            {MILEAGE_MARKS.map((mark) => {
+        <div className="dr-road mt-6 overflow-hidden rounded-2xl border border-line">
+          <div className="dr-road-scene relative h-56 sm:h-72">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={getThemeAsset(uiTheme, "road.jpg")} alt="" className="dr-road-photo absolute inset-0 h-full w-full object-cover" />
+            {[0, ...MILEAGE_MARKS].map((mark) => {
               const passed = mileage.kilometres >= mark;
+              const edge = mark === 0 ? "left-1 translate-x-0" : mark === CAR_KM_CAP ? "right-1 left-auto translate-x-0" : "-translate-x-1/2";
               return (
                 <span
                   key={mark}
-                  className={cx("dr-tick absolute bottom-0 h-2.5 w-0.5 rounded-full", passed ? "dr-tick-on bg-mint" : "bg-fog/50")}
-                  style={{ left: `calc(${(mark / CAR_KM_CAP) * 100}% - ${mark === CAR_KM_CAP ? 2 : 1}px)` }}
-                  title={`${formatKilometres(mark)} km${mark === 2500 ? ", halfway" : ""}${passed ? ", passed" : ""}`}
-                />
+                  className={cx("dr-mile-marker absolute z-10 flex-col items-center", mark === 500 || mark === 1000 || mark === 3000 ? "hidden sm:flex" : "flex", edge)}
+                  style={mark === 0 || mark === CAR_KM_CAP ? undefined : { left: `${(mark / CAR_KM_CAP) * 100}%` }}
+                  title={`${formatKilometres(mark)} km${mark === 2500 ? ", halfway" : ""}${mark === CAR_KM_CAP ? ", ATO cap" : ""}${passed ? ", passed" : ""}`}
+                >
+                  <span className={cx("dr-mile-sign", passed && "dr-mile-sign-on")}>
+                    <span className="block leading-none">{formatKilometres(mark)} KM</span>
+                    {mark === 2500 ? <span className="mt-0.5 hidden text-[8px] font-semibold tracking-wide sm:block">HALFWAY</span> : null}
+                    {mark === CAR_KM_CAP ? <span className="mt-0.5 hidden text-[8px] font-semibold tracking-wide sm:block">ATO CAP</span> : null}
+                  </span>
+                  <span className="dr-mile-pole" />
+                </span>
               );
             })}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={getThemeAsset(uiTheme, "car.svg")}
-              alt=""
-              className="absolute bottom-[1.05rem] left-[clamp(0px,calc(var(--car)-2rem),calc(100%-4rem))] h-auto w-16 transition-[left] duration-500 sm:left-[clamp(0px,calc(var(--car)-2.5rem),calc(100%-5rem))] sm:w-20"
-              style={{ "--car": `${mileage.capPercent}%` } as CSSProperties}
-            />
+            <span
+              className="dr-car pointer-events-none absolute z-20 transition-[left] duration-500"
+              style={{ left: `clamp(0.25rem, calc(${mileage.capPercent}% - var(--dr-car-w) / 2), calc(100% - var(--dr-car-w) - 0.25rem))` }}
+            >
+              <span className="dr-car-dust" aria-hidden />
+              <span className="dr-car-beam" aria-hidden />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={getThemeAsset(uiTheme, "car.svg")} alt="" className="relative z-10 h-auto w-full" />
+            </span>
           </div>
-          <div className="dr-figure relative mt-1 h-4 text-[10px] text-fog">
-            <span className="absolute left-0">0 km</span>
-            {MILEAGE_MARKS.filter((mark) => mark < CAR_KM_CAP).map((mark) => (
-              <span
-                key={mark}
-                className={cx("absolute -translate-x-1/2 whitespace-nowrap", mark !== 2500 && "hidden sm:block")}
-                style={{ left: `${(mark / CAR_KM_CAP) * 100}%` }}
-              >
-                {formatKilometres(mark)}
-                {mark === 2500 ? <span className="sm:hidden"> km</span> : null}
-              </span>
-            ))}
-            <span className="absolute right-0">{formatKilometres(CAR_KM_CAP)} km</span>
+          <div className="px-3 pb-3 pt-2">
+            <p className="dr-checkpoint mx-auto w-fit max-w-full rounded-full border border-mint/60 bg-panel px-3 py-1 text-center text-[10px] font-semibold uppercase leading-4 tracking-wide text-mint sm:text-xs">
+              {checkpoint
+                ? `Next checkpoint: ${formatKilometres(checkpoint.mark)} km · ${formatKilometres(checkpoint.remaining)} km to go`
+                : `All checkpoints passed · ${formatKilometres(CAR_KM_CAP)} km cap`}
+            </p>
+            <div className="dr-track mt-2 h-2 overflow-hidden rounded-full bg-line">
+              <div className="dr-bar h-full rounded-full bg-mint" style={{ width: `${mileage.capPercent}%` }} />
+            </div>
+            <div className="dr-figure mt-1 flex justify-between text-[10px] text-fog">
+              <span>0 km</span>
+              <span>{formatKilometres(CAR_KM_CAP)} km</span>
+            </div>
           </div>
         </div>
       ) : (
@@ -247,8 +252,8 @@ export function MileageHero({
                   {remove}
                 </li>
               ) : (
-                <li key={preset.id} className="inline-flex items-center gap-1 rounded-full border border-line bg-ink pl-1">
-                  <button type="button" className="focus-ring rounded-full px-3 py-2 text-sm font-semibold" onClick={() => logPreset(preset)}>
+                <li key={preset.id} className={outback ? "dr-road-sign inline-flex items-center gap-1 rounded-md pl-1" : "inline-flex items-center gap-1 rounded-full border border-line bg-ink pl-1"}>
+                  <button type="button" className="focus-ring rounded-md px-3 py-2 text-sm font-semibold" onClick={() => logPreset(preset)}>
                     {preset.label} · {formatKilometres(preset.kilometres)} km
                   </button>
                   {remove}
