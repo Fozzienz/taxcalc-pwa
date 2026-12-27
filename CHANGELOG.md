@@ -6,6 +6,7 @@ What’s new in DeductaRoo. Plain language only.
 
 ### Added
 
+- On a phone, Take photo opens the camera for a receipt.
 - Summary and reports show the ATO question and myTax section for each figure.
 - The phone calendar uses compact day dots, with paint mode for a run of days.
 - First sign-in asks for the state, so public holidays match that place.
