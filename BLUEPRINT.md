@@ -19,8 +19,8 @@ What is in the app, and what is waiting. This is a working list, not a promise o
 - The DeductaRoo rebrand, two looks, and optional achievements. The plan is below. Sections 1 to 6 are on production. The two-look fonts, the 80's Retro look, greyscale exports, and the Section 7 checks are built and wait for release. Sign-in with an existing account still needs Adam to type the password.
 - A public marketing site. Phase 9 is built and waits for release: `/` is the marketing home, `/app` is the signed-in app, and there is no pricing page until the domain is owned. Payments later with Stripe.
 - A side-by-side comparison of a logbook year and the cents-per-kilometre rules, including the 91 cent rate. Later idea only. Do not build it until Adam asks.
-- Stripe payments, once the domain is owned. The app becomes payable. There is still no pricing page until then.
-- Admin free access, like StaxQ: Adam can give a person the app free forever, or free for a set number of months, then they need to pay. The simple account list is built. The free-access toggle is later.
+- Stripe payments. The monetisation blueprint is below, and the decisions are recorded. Do not build it until Adam owns `deductaroo.com.au`.
+- Admin free access, like StaxQ: Adam can give a person the app free forever, or free for a set number of months, then they need to pay. The simple account list is built. The free-access toggle is later, and it has to sit beside billing.
 - The first sign-in asks for a name, then whether to turn on rentals. Choosing no on rentals leaves it off, and the menu can turn it on later. The menu, under Account, can add or change the name.
 
 ## DeductaRoo plan
@@ -229,6 +229,146 @@ Built. Same format as the StaxQ marketing site: a public home page, then the app
 - The badges section plays the unlock that appears when a milestone is reached. The badge pictures follow the look chosen for the screens.
 - Sign-up keeps the current rule in `components/AuthScreen.tsx`: the Terms and Privacy Policy box must be ticked before Create account works. The marketing Get started button opens that sign-up.
 - Files: `app/(marketing)/`, `app/app/page.tsx`, `app/preview/`, `components/marketing/`, `app/layout.tsx`, `components/AuthScreen.tsx`, `components/AppShell.tsx`.
+
+## Monetisation and Stripe billing
+
+Status: decisions recorded 27 December 2026. Blueprint only. Do not write billing code, SQL, or Stripe routes until Adam owns `deductaroo.com.au`. Until then the site stays on `https://taxcalc-pwa.vercel.app` and there is no pricing page.
+
+This maps the 14-day reverse trial, read-only soft lock, and Stripe Checkout onto the files that exist now. DeductaRoo stays a private organiser. Billing tables never hold decrypted tax totals, receipt counts, or other financial metadata. Prices are GST-inclusive. Deleting a paid account does not refund unused time.
+
+### What the repo does today
+
+| Area | Where it lives now |
+| --- | --- |
+| Sign-in | `components/AuthScreen.tsx`, `lib/account.ts`, `lib/supabase/client.ts`. Email and password. Session stays in the browser. |
+| Vault | `lib/crypto/vaultCrypto.ts`, `lib/vaultSession.ts`. The vault key stays in memory. |
+| Encrypted sync | `lib/syncRecords.ts` upserts `encrypted_records` and `encrypted_receipts` from the signed-in browser. There is no receipt upload API route. |
+| Receipt files | `lib/receiptStore.ts` keeps them in IndexedDB `taxtrack`. Sync encrypts each file into `encrypted_receipts`. There is no Supabase Storage bucket. |
+| Writes | `hooks/useTaxStore.ts`: day logs, expenses, car trips, assets, rentals, methods, logbook, holiday state, trip presets. Then `uploadDevice`. |
+| Summary | `components/Dashboard.tsx`, `lib/summary.ts`, `lib/atoMyTaxMap.ts`. D1 to D10 stay on screen. |
+| PDF and Excel | `components/ReportActions.tsx`, `lib/generateTaxTrackReport.tsx`, `lib/reportWorkbook.ts`, `components/BackupModal.tsx`. CSV exists in `lib/report.ts` and `scripts/self-check.ts`. The screens do not offer a CSV download. |
+| Backup zip | `downloadBackup` in `lib/backup.ts` builds a zip with the records, receipts, Excel workbook, and PDF. |
+| Delete account | `lib/deleteAccount.ts`, `components/DeleteAccountModal.tsx`, `public.delete_own_account()` in `supabase/delete_own_account.sql`. |
+| Admin | `app/admin` is under the marketing layout as `app/(marketing)/admin/page.tsx`. Routes: `app/api/admin/users/route.ts`, `app/api/admin/users/[id]/route.ts`. Server key: `lib/supabase/service.ts`. |
+| Server routes today | Only the two admin user routes. Auth for those uses a bearer token in `lib/adminRoute.ts`. |
+| Marketing | `/` in `components/marketing/MarketingHome.tsx`. No pricing block. `/preview` is a sample of the real screens. |
+| Legal | `components/TermsScreen.tsx`, `components/PrivacyScreen.tsx`, `app/(marketing)/faq/page.tsx`. Privacy currently lists Supabase and Vercel. Stripe is not named. |
+| Packages | No `stripe` package in `package.json`. |
+| Env today | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, optional `DEDUCTAROO_ADMIN_EMAILS`. |
+
+### Decided
+
+- Billing waits until Adam owns `deductaroo.com.au`.
+- The trial starts at the first vault unlock. `trial_ends_at = min(first_unlocked_at + 14 days, created_at + 30 days)`. A dormant account cannot hold a trial until the end of the income year.
+- Accounts created before the billing cutover (`created_at < billing_enabled_at`) are grandfathered once: `status = active`, `plan_tier = comped`. That includes Adam's accounts and early testers. They are never locked out.
+- A failed renewal keeps full read and write for 7 days while `status` is `past_due`. A non-blocking banner asks them to update the card. After 7 days unresolved, the account becomes `read_only`.
+- Prices `$39`, `$49`, and `$79` are GST-inclusive.
+- Deleting an account does not refund unused paid time.
+- Dismissing the trial banner stays on this device. It does not sync with the account.
+- After the trial, the backup zip holds the records and the receipt files. It does not include the Excel workbook or the PDF. Those stay separate downloads, and they lock with the other paid exports.
+- In read-only mode the person can still scroll and tap every option. Saving, deleting, attaching, and exporting PDF or Excel does not go through.
+
+### 1. 14-day reverse trial and read-only soft lock
+
+- No credit card up front. A new account after the cutover is `trialing` until `trial_ends_at`.
+- `first_unlocked_at` is set once, the first time the vault key is created or unlocked in `lib/account.ts`. It lives on `user_subscriptions`, not inside the encrypted records, so the cap can be applied before the records are readable.
+- `billing_enabled_at` is the cutover timestamp, set when billing is switched on. It is not a per-row guess.
+- Store billing state in `user_subscriptions`: `user_id`, `stripe_customer_id`, `stripe_subscription_id`, `plan_tier` (`trial`, `annual`, `biennial`, `comped`), `plan_interval`, `status` (`trialing`, `active`, `past_due`, `read_only`, `canceled`), `first_unlocked_at`, `trial_ends_at`, `current_period_end`, `past_due_since`, `cancel_at_period_end`, `updated_at`.
+- Writable while `status` is `trialing` and now is before `trial_ends_at`, while `status` is `active`, or while `status` is `past_due` and now is before `past_due_since + 7 days`. A `comped` row is `active` and stays writable.
+- RLS: the signed-in user may `SELECT` their own row only. Inserts and updates go through the service role, from the Stripe webhook, the trial-start path, and the one-time backfill. The browser publishable key must not write this table.
+- Zero-knowledge stays: do not store decrypted totals, receipt counts, or tax figures in `user_subscriptions` or in Stripe metadata. Stripe metadata may hold `supabase_user_id` and `plan_tier` only.
+- Trial countdown: a subtle banner in the signed-in app, for example `11 days left in free trial · Upgrade`. It must read cleanly in Default, Retro, and Outback. Put it in `components/AppShell.tsx` and, if the menu also needs it, `components/MenuDrawer.tsx`. Do not put it on the marketing chrome, which stays Default. Dismissal is a device flag, beside the other local display keys, and is not written into the encrypted record.
+- When the account is `read_only`:
+  - Stays open: scroll and open every screen, view decrypted records, view Summary D1 to D10, download a zip of the records and receipts, delete the account, and change the password. The look, light or dark, and text size stay on the device and can still be changed.
+  - Tapping a control still opens it. Create, edit, and delete do not save. That covers working-from-home days, expenses, car trips, assets, rentals, the working-from-home method, the car method, the logbook, holiday state, local holidays, trip presets, and the monthly hours goal.
+  - Locked behind the upgrade modal: attaching a receipt, and downloading PDF or Excel.
+- A read-only zip is built by `downloadBackup` in `lib/backup.ts` without the `DeductaRoo-Report-*.xlsx` and `DeductaRoo-Report-*.pdf` extras. While the account can still write, the zip keeps those files, as it does today.
+- Client guards belong on `components/DayLogModal.tsx`, `components/CalendarView.tsx`, `components/CalendarMobile.tsx`, `components/ExpenseManager.tsx`, `components/CarManager.tsx`, `components/CarTripModal.tsx`, `components/AssetManager.tsx`, `components/RentalManager.tsx`, `components/ReceiptAttach.tsx`, `components/ReportActions.tsx`, `components/BackupModal.tsx`, and the matching writes in `hooks/useTaxStore.ts`.
+- Server defence cannot copy a Storage policy, because this app does not use Supabase Storage. The write path is the browser upsert in `lib/syncRecords.ts` to `encrypted_records` and `encrypted_receipts`. A `read_only` account must be refused there as well as in the UI. Viewing and pulling the existing ciphertext stay allowed.
+- `/preview` keeps working with sample records. It is not a signed-in account.
+
+### 2. Plans, pricing, and the end-of-2026–27 launch promo (AUD)
+
+- All three prices are GST-inclusive.
+- Annual Pass: `$49 AUD / year`, price id in `STRIPE_PRICE_ANNUAL_AUD`.
+- 2-Year Pass: `$79 AUD / 2 years`, price id in `STRIPE_PRICE_BIENNIAL_AUD`. That is `$39.50` a year, and `$19` less than two annual passes.
+- Launch promo: `$39 AUD` for the first year. Auto-apply Stripe coupon `STRIPE_COUPON_LAUNCH_2027` (`$10.00 AUD` off, `duration: once`, Annual Pass only) on Checkout Sessions created on or before 30 June 2027, the end of the 2026–27 Australian income year.
+- After `2027-06-30`, omit the launch coupon. New Annual sign-ups bill at `$49 AUD / year`.
+- The upgrade modal and the pricing footer use the D10 note below. DeductaRoo still does not give tax advice and does not lodge.
+- Stripe subscriptions can use `interval: year` and `interval_count: 2` for the 2-year pass. Confirm that in the Stripe dashboard when the prices are created.
+
+### 3. Stripe integration and webhooks
+
+New files, following the existing admin route pattern of a bearer token plus a server-only Supabase client:
+
+- `POST /api/stripe/checkout` in `app/api/stripe/checkout/route.ts`. Authenticate the Supabase user the same way `lib/adminRoute.ts` reads the bearer token, without the admin email check. Reuse or create the Stripe Customer with `metadata: { supabase_user_id }`. Create a Checkout Session with `mode: subscription`, `currency: aud`, and either `allow_promotion_codes` or the auto-applied launch coupon. Redirect to Stripe Checkout.
+- `POST /api/stripe/portal` in `app/api/stripe/portal/route.ts`. Create a Customer Portal session so a paid user can switch Annual and 2-Year, update the card, download Stripe invoices, or cancel renewal.
+- `POST /api/stripe/webhook` in `app/api/stripe/webhook/route.ts`. Verify `stripe-signature` with `STRIPE_WEBHOOK_SECRET`. Handle idempotently: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_succeeded`, `invoice.payment_failed`. Upsert `user_subscriptions` with `createServiceClient()` from `lib/supabase/service.ts`.
+- Shared Stripe helpers would sit beside the other server libs, for example `lib/stripe.ts` and `lib/billing.ts`. The browser would read entitlement through a small hook, not by trusting a local flag alone.
+- Success and cancel returns need pages or query handling on `/app`, using `NEXT_PUBLIC_SITE_URL` with the current fallback `https://taxcalc-pwa.vercel.app`.
+- Add `stripe` to `package.json` only when this work starts.
+- Env to add later, and never commit: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` if Checkout.js is used, `STRIPE_PRICE_ANNUAL_AUD`, `STRIPE_PRICE_BIENNIAL_AUD`, `STRIPE_COUPON_LAUNCH_2027`.
+
+SQL to add later, in the same style as `supabase/delete_own_account.sql`: create `user_subscriptions`, enable RLS, grant `SELECT` to `authenticated` for `auth.uid() = user_id`, and cascade the row when `auth.users` is deleted. Admin delete in `app/api/admin/users/[id]/route.ts` must remove the billing row too, and should cancel the Stripe subscription if one exists.
+
+Account deletion in `lib/deleteAccount.ts` must keep working for a locked account. Unused paid time is not refunded. Cancel the Stripe subscription when the account is deleted so it does not renew.
+
+### 4. Marketing, help, and legal
+
+Build this only after the domain is owned. Follow the shape of StaxQ's pricing screen: a centred heading, then two cards side by side on a desktop and stacked on a phone, then short notes under the cards. Use DeductaRoo colours and the copy below. Do not paste StaxQ class names, Core, or Pro.
+
+Files: `components/marketing/MarketingHome.tsx` for the home section, or a `components/marketing/PricingScreen.tsx` if it needs its own page. Link it from `components/marketing/MarketingHeader.tsx` and `components/marketing/MarketingFooter.tsx`. Also update `app/(marketing)/faq/page.tsx`, `components/TermsScreen.tsx`, and `components/PrivacyScreen.tsx`. Privacy names Stripe as the billing processor and still says Stripe does not receive the vault contents.
+
+`/preview` stays. Changelog entries wait until the feature is built, and they stay user-facing.
+
+The screen today downloads Excel, not CSV. `buildCsvReport` in `lib/report.ts` is used by checks only. The pricing bullet below says PDF and Excel/CSV because that is the offer. Wiring a CSV download is part of this work if the bullet stays.
+
+**Heading:** Simple, transparent pricing
+
+**Subheading:** Try everything free for 14 days — no credit card required. Your records stay encrypted on your device either way.
+
+**Cards:** two columns on a desktop, stacked on a phone. All prices in AUD, GST-inclusive.
+
+1. Annual Pass, highlighted.
+   - Badge: `2026–27 LAUNCH OFFER`
+   - Price: `$39 AUD` first year (`$49 AUD/yr` after 30 June 2027)
+   - Summary: Full access for the income year. Save $10 when you join before 30 June 2027.
+   - Bullets:
+     - 14-day free trial included (no card upfront)
+     - Unlimited WFH hours, receipts, car trips and assets
+     - Automatic ATO D1–D10 myTax roll-ups
+     - Accountant-ready PDF and Excel/CSV exports
+     - Multi-device zero-knowledge encrypted sync
+     - All 3 looks: Modern, 80's Retro and Outback Australia
+   - Button: `Start 14-day free trial →`
+2. 2-Year Pass.
+   - Badge: `SAVE $19`
+   - Price: `$79 AUD` / 2 years (`$39.50/yr` equivalent)
+   - Summary: Lock in two full Australian income years in one go.
+   - Bullets:
+     - Everything in the Annual Pass
+     - Covers two complete financial years (for example 2026–27 and 2027–28)
+     - Priority access to new themes and export formats
+     - One simple payment every two years
+   - Button: `Start 14-day free trial →`
+
+**Notes under the cards**
+
+- What happens after 14 days? If you don't subscribe after your 14-day trial, your account switches to read-only mode. You can still view every record you entered and download an unencrypted Backup ZIP at any time — your data is never held hostage.
+- Tax-deductible record keeping: Fees paid for software used to manage your tax affairs may be deductible at D10 (Cost of managing tax affairs) — check with your registered tax agent.
+
+The backup note matches the decided zip: records and receipts, not the Excel workbook or the PDF.
+
+### Suggested build order, after the domain is owned
+
+1. SQL and RLS for `user_subscriptions`, the one-time `comped` backfill, and the write lock on `encrypted_records` and `encrypted_receipts`.
+2. Trial start on first vault unlock, the 30-day cap, entitlement read, banners, and the upgrade modal.
+3. Client guards that leave the screens tappable and stop the save. Read-only zip drops Excel and PDF.
+4. Checkout, portal, webhook, and the 7-day `past_due` grace.
+5. Marketing pricing, FAQ, terms, and privacy.
+6. The admin free-access toggle, beside the `comped` grandfather rows.
+
+Checks when it is built: `npx tsc --noEmit`, `npx tsx scripts/self-check.ts`, `npm run build`. Sign-in still needs Adam to type the password. Use `/preview` only for layout, not for entitlement.
 
 ## Supabase
 

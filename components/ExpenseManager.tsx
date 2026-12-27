@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useSyncExternalStore } from "react";
-import { ChevronDown, ImagePlus, Receipt } from "lucide-react";
+import { ChevronDown, Receipt } from "lucide-react";
 import { assetTreatment, CATEGORY_HINTS, type FinancialYear } from "@/lib/ato-rules";
 import { carClaims, logbookCostClaims, summariseLogbook } from "@/lib/car";
 import { defaultEntryDate, formatMonth, isRealIsoDate, isWithin } from "@/lib/dates";
 import { createId } from "@/lib/id";
 import { prepareReceipt, receiptKind, receiptLabel } from "@/lib/receiptImage";
+import { ReceiptAttach } from "@/components/ReceiptAttach";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
 import { ShieldPill } from "@/components/ShieldPill";
 import { auditReadiness, expenseNeedsReceipt } from "@/lib/achievements";
@@ -179,8 +180,6 @@ export function ExpenseManager({
   const [editorOpen, setEditorOpen] = useState(() => Boolean((editingExpense && editingExpense.category !== "car") || draftDate));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [compressing, setCompressing] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
-  const dragDepth = useRef(0);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const storedReceipt = useReceipt(form.removeReceipt ? null : form.receiptId);
   const receiptPreview = form.pendingImage ?? storedReceipt;
@@ -598,63 +597,19 @@ export function ExpenseManager({
             </label>
           ) : null}
 
-          <div
-            className={cx("mt-4 rounded-xl border p-3", dragOver ? "border-dashed border-mint" : "border-line")}
-            onDragEnter={(event) => {
-              event.preventDefault();
-              dragDepth.current += 1;
-              setDragOver(true);
-            }}
-            onDragOver={(event) => {
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "copy";
-            }}
-            onDragLeave={(event) => {
-              event.preventDefault();
-              dragDepth.current -= 1;
-              if (dragDepth.current <= 0) {
-                dragDepth.current = 0;
-                setDragOver(false);
-              }
-            }}
-            onDrop={(event: DragEvent<HTMLDivElement>) => {
-              event.preventDefault();
-              dragDepth.current = 0;
-              setDragOver(false);
-              const file = event.dataTransfer.files?.[0];
-              if (file) void attachReceipt(file);
-            }}
-          >
-            <p className="text-sm font-medium">Receipt or invoice</p>
-            <p className="mt-1 text-xs leading-5 text-fog">Drop a photo, PDF, or Word file. It is encrypted with your records before upload, and it travels with a backup.</p>
-            {dragOver ? <p className="mt-2 text-sm text-mint">Drop the file to attach it</p> : null}
-            {receiptPreview ? (
-              <button type="button" className="mt-3 block text-left" onClick={() => setViewing({ src: receiptPreview, title: form.description.trim() || "Receipt" })}>
-                <ReceiptBody src={receiptPreview} compact />
-              </button>
-            ) : null}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <label className={cx(buttonClass.ghost, "cursor-pointer", compressing && "opacity-50")}>
-                <ImagePlus size={16} /> {compressing ? "Preparing file…" : receiptPreview ? "Replace file" : "Attach file"}
-                <input
-                  className="sr-only"
-                  type="file"
-                  accept="image/*,.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  disabled={compressing}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    void attachReceipt(file);
-                  }}
-                />
-              </label>
-              {receiptPreview ? (
-                <button type="button" className={buttonClass.ghost} onClick={() => setForm((current) => ({ ...current, pendingImage: null, removeReceipt: true }))}>
-                  Remove file
+          <ReceiptAttach
+            compressing={compressing}
+            hasFile={Boolean(receiptPreview)}
+            preview={
+              receiptPreview ? (
+                <button type="button" className="mt-3 block text-left" onClick={() => setViewing({ src: receiptPreview, title: form.description.trim() || "Receipt" })}>
+                  <ReceiptBody src={receiptPreview} compact />
                 </button>
-              ) : null}
-            </div>
-          </div>
+              ) : null
+            }
+            onFile={(file) => void attachReceipt(file)}
+            onRemove={() => setForm((current) => ({ ...current, pendingImage: null, removeReceipt: true }))}
+          />
 
           {preview === "immediate" && Number.isFinite(workUse) ? (
             <p className="mt-3 text-sm text-fog">$300 or under · immediate write-off of {formatMoney(portionCents(amountValue, workUse) / 100)}</p>

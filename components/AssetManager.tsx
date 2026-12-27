@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type DragEvent } from "react";
-import { ChevronDown, ImagePlus, Laptop } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { ChevronDown, Laptop } from "lucide-react";
 import type { FinancialYear } from "@/lib/ato-rules";
 import { formatMonth } from "@/lib/dates";
 import { summariseLogbook } from "@/lib/car";
@@ -13,6 +13,7 @@ import { putReceipt, readCachedReceipt, subscribeReceipts } from "@/lib/receiptS
 import type { UiTheme } from "@/lib/display";
 import type { CarLogbook, CarMethod, DepreciatingAsset, DepreciationMethod, Expense } from "@/lib/types";
 import { DepreciationBar } from "@/components/DepreciationBar";
+import { ReceiptAttach } from "@/components/ReceiptAttach";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
 import { ShieldPill } from "@/components/ShieldPill";
 import { buttonClass, cx, Field, inputClass, Modal, Panel, TextBox } from "@/components/ui";
@@ -74,7 +75,6 @@ export function AssetManager({
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [removeReceipt, setRemoveReceipt] = useState(false);
   const [compressing, setCompressing] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const storedReceipt = useReceipt(removeReceipt ? null : (draft.receiptId ?? null));
   const receiptPreview = pendingImage ?? storedReceipt;
@@ -316,57 +316,22 @@ export function AssetManager({
         <Field label="Notes">
           <TextBox value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
         </Field>
-        <div
-          className={cx("mt-4 rounded-xl border p-3", dragOver ? "border-dashed border-mint" : "border-line")}
-          onDragEnter={(event) => {
-            event.preventDefault();
-            setDragOver(true);
-          }}
-          onDragOver={(event) => {
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "copy";
-          }}
-          onDragLeave={(event) => {
-            event.preventDefault();
-            setDragOver(false);
-          }}
-          onDrop={(event: DragEvent<HTMLDivElement>) => {
-            event.preventDefault();
-            setDragOver(false);
-            const file = event.dataTransfer.files?.[0];
-            if (file) void attachReceipt(file);
-          }}
-        >
-          <p className="text-sm font-medium">Receipt or invoice</p>
-          <p className="mt-1 text-xs leading-5 text-fog">Drop a photo, PDF, or Word file. It is encrypted with your records before upload, and it travels with a backup.</p>
-          {dragOver ? <p className="mt-2 text-sm text-mint">Drop the file to attach it</p> : null}
-          {receiptPreview ? (
-            <button type="button" className="mt-3 text-left text-sm text-mint underline" onClick={() => setViewing({ src: receiptPreview, title: draft.description.trim() || "Receipt" })}>
-              Open the attached file
-            </button>
-          ) : null}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <label className={cx(buttonClass.ghost, "cursor-pointer", compressing && "opacity-50")}>
-              <ImagePlus size={16} /> {compressing ? "Preparing file…" : receiptPreview ? "Replace file" : "Attach file"}
-              <input
-                className="sr-only"
-                type="file"
-                accept="image/*,.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                disabled={compressing}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  void attachReceipt(file);
-                }}
-              />
-            </label>
-            {receiptPreview ? (
-              <button type="button" className={buttonClass.ghost} onClick={() => { setPendingImage(null); setRemoveReceipt(true); }}>
-                Remove file
+        <ReceiptAttach
+          compressing={compressing}
+          hasFile={Boolean(receiptPreview)}
+          preview={
+            receiptPreview ? (
+              <button type="button" className="mt-3 text-left text-sm text-mint underline" onClick={() => setViewing({ src: receiptPreview, title: draft.description.trim() || "Receipt" })}>
+                Open the attached file
               </button>
-            ) : null}
-          </div>
-        </div>
+            ) : null
+          }
+          onFile={(file) => void attachReceipt(file)}
+          onRemove={() => {
+            setPendingImage(null);
+            setRemoveReceipt(true);
+          }}
+        />
         {previewAsset ? (
           <p className="mt-3 text-sm text-fog">
             {previewAsset.logbookCar ? "Logbook car" : depreciationMethodLabel(previewAsset)}

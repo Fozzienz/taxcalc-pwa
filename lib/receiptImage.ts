@@ -63,7 +63,7 @@ export function formatReceiptSize(bytes: number): string {
 }
 
 export async function prepareReceipt(file: File): Promise<string> {
-  const kind = fileKind(file);
+  const kind = fileKind(file) ?? (cameraCapture(file) ? "image" : null);
   if (!kind) throw new Error("Use a photo, PDF, or Word document (.doc or .docx).");
   if (kind === "image") return compressReceipt(file);
   if (file.size > 6_000_000) throw new Error("That document is over 6 MB. Save a smaller copy, or attach a photo.");
@@ -74,9 +74,6 @@ export async function prepareReceipt(file: File): Promise<string> {
 }
 
 async function compressReceipt(file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Choose a photo of the receipt. JPEG and PNG work best.");
-  }
   if (file.size > 20_000_000) {
     throw new Error("That photo is over 20 MB. Take a closer picture of the receipt.");
   }
@@ -109,6 +106,11 @@ function fileKind(file: File): ReceiptKind | null {
   if (file.type === DOCX || name.endsWith(".docx")) return "docx";
   if (file.type === DOC || name.endsWith(".doc")) return "doc";
   return null;
+}
+
+/** Some phones hand back a camera shot with no file name and no type. */
+function cameraCapture(file: File): boolean {
+  return file.size > 0 && !file.name && (!file.type || file.type === "application/octet-stream");
 }
 
 function readAsDataUrl(file: File): Promise<string> {
